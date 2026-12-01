@@ -19,6 +19,7 @@ import requests
 import sounddevice as sd
 from vosk import KaldiRecognizer, Model
 from brain import DimasikBrain
+from math_solver import is_math_request, solve_math, MathInputError
 from github_manager import GitHubManager
 from email_manager import EmailManager
 from knowledge import LocalKnowledge
@@ -243,6 +244,16 @@ def ask_local_ai(prompt):
     normalized = str(prompt).strip()
     lowered = normalized.lower()
     is_file_analysis = lowered.startswith("проанализируй выбранный файл")
+
+    # Deterministic local math engine: solve before the language model can guess.
+    if is_math_request(normalized):
+        try:
+            answer = solve_math(normalized)
+        except MathInputError as exc:
+            answer = "Не получилось решить пример: " + str(exc)
+        history.append({"role": "assistant", "content": answer})
+        KNOWLEDGE.remember(prompt, answer, source="local-math")
+        return answer
 
     # Local notes, tasks, reminders and calculator are real tools, not model guesses.
     try:
