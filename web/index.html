@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090d18">
+<title>Димасик AI — чат</title>
+<style>
+:root{color-scheme:dark;--bg:#090d18;--panel:#101827;--panel2:#141f31;--line:#25334a;--text:#eef4ff;--muted:#91a0b8;--accent:#8b7cff;--accent2:#39d6c3;--danger:#ff7185}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#1a2450 0,transparent 42%),var(--bg);color:var(--text);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+button,input,select{font:inherit}button{cursor:pointer}.shell{max-width:1180px;margin:auto;padding:28px 22px;min-height:100vh;display:flex;flex-direction:column;gap:22px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px}.brand{display:flex;align-items:center;gap:13px}.logo{width:44px;height:44px;border-radius:15px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;font-size:23px;box-shadow:0 8px 30px #7164ff40}.brand h1{font-size:19px;margin:0;letter-spacing:.2px}.brand p{margin:1px 0 0;color:var(--muted);font-size:12px}.status{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px}.dot{width:8px;height:8px;border-radius:50%;background:#69758a}.dot.ok{background:#45d6a0;box-shadow:0 0 12px #45d6a080}.dot.bad{background:var(--danger)}
+.layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px;flex:1;min-height:650px}.sidebar,.chat{background:#0e1726d9;border:1px solid var(--line);border-radius:22px;box-shadow:0 18px 60px #0003}.sidebar{padding:20px;display:flex;flex-direction:column;gap:17px}.section-title{font-size:12px;text-transform:uppercase;letter-spacing:1.3px;color:var(--muted);font-weight:700}.field{display:flex;flex-direction:column;gap:7px}.field label{font-size:12px;color:#c1cce0}.field input,.field select{width:100%;border:1px solid var(--line);border-radius:11px;padding:11px 12px;background:#0a1220;color:var(--text);outline:none}.field input:focus,.field select:focus{border-color:var(--accent);box-shadow:0 0 0 3px #8b7cff20}.inline{display:flex;gap:7px}.inline input{min-width:0}.icon-btn{border:1px solid var(--line);background:var(--panel2);color:var(--muted);border-radius:10px;padding:0 12px}.primary{border:0;border-radius:12px;padding:11px 14px;background:linear-gradient(110deg,#7568ed,#4a9eae);color:white;font-weight:700}.secondary{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#141f31;color:#d9e3f5}.full{width:100%}.hint{font-size:11px;color:var(--muted);margin:0}.divider{height:1px;background:var(--line)}
+.chat{display:flex;flex-direction:column;overflow:hidden;min-height:650px}.chat-top{padding:17px 21px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px}.chat-top strong{font-size:14px}.chat-top span{font-size:11px;color:var(--muted)}.messages{flex:1;overflow:auto;padding:25px;display:flex;flex-direction:column;gap:18px}.welcome{margin:auto;text-align:center;max-width:440px;padding:25px}.orb{width:66px;height:66px;margin:0 auto 17px;border-radius:23px;background:linear-gradient(135deg,#8274ff,#35cdb9);display:grid;place-items:center;font-size:30px;box-shadow:0 12px 40px #786aff40}.welcome h2{margin:0 0 8px;font-size:24px}.welcome p{color:var(--muted);margin:0}.suggestions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:22px}.suggestions button{border:1px solid var(--line);background:#121d2e;color:#cbd6e8;border-radius:20px;padding:8px 12px;font-size:12px}.msg{display:flex;gap:11px;max-width:88%;align-items:flex-start}.msg.user{align-self:flex-end;flex-direction:row-reverse}.avatar{flex:0 0 30px;height:30px;border-radius:10px;background:#242d49;display:grid;place-items:center;font-size:13px}.msg.user .avatar{background:#3b3470}.bubble{padding:12px 15px;border:1px solid var(--line);border-radius:4px 15px 15px 15px;background:#141f30;white-space:pre-wrap;overflow-wrap:anywhere}.msg.user .bubble{background:#28234b;border-color:#494078;border-radius:15px 4px 15px 15px}.bubble.error{border-color:#713b4a;color:#ffc2cb}.composer{border-top:1px solid var(--line);padding:17px 20px 19px}.compose-row{display:flex;gap:10px;align-items:flex-end}.compose-row textarea{resize:vertical;min-height:48px;max-height:180px;flex:1;border:1px solid var(--line);border-radius:14px;padding:13px 15px;background:#0a1220;color:var(--text);outline:none;font:inherit}.compose-row textarea:focus{border-color:var(--accent)}.send{height:48px;min-width:94px}.footnote{text-align:center;color:#71819b;font-size:10px;margin-top:9px}.typing{color:var(--muted);font-size:12px;padding:0 4px}
+@media(max-width:800px){.shell{padding:15px 12px}.layout{grid-template-columns:1fr;min-height:0}.sidebar{order:2}.chat{min-height:65vh;order:1}.status{display:none}.messages{padding:17px}.msg{max-width:96%}.chat-top{padding:14px 16px}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header>
+ <div class="brand"><div class="logo">✦</div><div><h1>Димасик AI</h1><p>Ваш локальный ИИ-помощник</p></div></div>
+ <div class="status"><i class="dot" id="statusDot"></i><span id="statusText">API не подключён</span></div>
+</header>
+<div class="layout">
+ <aside class="sidebar">
+  <div class="section-title">Подключение API</div>
+  <div class="field"><label for="endpoint">Адрес API</label><input id="endpoint" value="http://127.0.0.1:8787/v1" placeholder="https://ваш-сервер/v1" autocomplete="url"></div>
+  <div class="field"><label for="apiKey">API-ключ</label><div class="inline"><input id="apiKey" type="password" placeholder="Вставьте dm_live_… или свой ключ" autocomplete="off"><button class="icon-btn" id="toggleKey" type="button" aria-label="Показать ключ">◉</button></div><p class="hint">Ключ используется только в этом окне и не сохраняется.</p></div>
+  <button class="primary full" id="connectBtn">Подключить</button>
+  <div class="divider"></div>
+  <div class="section-title">Параметры чата</div>
+  <div class="field"><label for="model">Модель</label><select id="model"><option value="auto">Авто — рекомендуемый режим</option><option value="dimacore">DimaCore</option><option value="granite">Granite</option></select></div>
+  <div class="field"><label for="maxTokens">Максимум токенов</label><select id="maxTokens"><option value="256">256</option><option value="512" selected>512</option><option value="1024">1024</option><option value="2048">2048</option></select></div>
+  <button class="secondary full" id="clearBtn">Очистить переписку</button>
+  <div class="divider"></div>
+  <p class="hint">Для локального API запустите сервер Димасика на этом компьютере. Если сайт открыт с другого домена, сервер должен разрешать этот Origin в CORS и быть доступен по HTTPS.</p>
+ </aside>
+ <main class="chat">
+  <div class="chat-top"><div><strong>Новый диалог</strong><br><span id="modelCaption">Модель: авто</span></div><span>Защищённое подключение по вашему API</span></div>
+  <div class="messages" id="messages">
+   <div class="welcome" id="welcome"><div class="orb">✦</div><h2>Чем займёмся?</h2><p>Подключите API слева и задайте любой вопрос. Димасик готов помогать с идеями, кодом, текстами и анализом.</p><div class="suggestions"><button data-prompt="Привет! Расскажи, что ты умеешь.">Познакомиться</button><button data-prompt="Помоги написать план проекта.">План проекта</button><button data-prompt="Объясни простыми словами, как работает нейросеть.">Объяснить тему</button></div></div>
+  </div>
+  <div class="composer"><div class="compose-row"><textarea id="prompt" rows="1" placeholder="Напишите сообщение… (Enter — отправить, Shift+Enter — новая строка)"></textarea><button class="primary send" id="sendBtn">Отправить</button></div><div class="footnote">Ответы генерируются подключённой моделью. Не отправляйте пароли и конфиденциальные данные.</div></div>
+ </main>
+</div>
+</div>
+<script>
+(() => {
+ const $ = id => document.getElementById(id);
+ const endpoint = $('endpoint'), key = $('apiKey'), model = $('model'), messagesEl = $('messages');
+ let history = [], busy = false, connected = false;
+ const base = () => endpoint.value.trim().replace(/\/+$/, '');
+ function status(ok, text){$('statusDot').className='dot '+(ok?'ok':'bad');$('statusText').textContent=text;connected=ok;}
+ function addMessage(role, text, isError=false){
+  $('welcome')?.remove();
+  const row=document.createElement('div'); row.className='msg '+(role==='user'?'user':'assistant');
+  const avatar=document.createElement('div');avatar.className='avatar';avatar.textContent=role==='user'?'Вы':'✦';
+  const bubble=document.createElement('div');bubble.className='bubble'+(isError?' error':'');bubble.textContent=text;
+  row.append(avatar,bubble);messagesEl.append(row);messagesEl.scrollTop=messagesEl.scrollHeight;return bubble;
+ }
+ async function request(path, options={}){
+  const token=key.value.trim();if(!token)throw new Error('Вставьте API-ключ в панели подключения.');
+  const response=await fetch(base()+path,{...options,headers:{'Authorization':'Bearer '+token,...(options.headers||{})}});
+  let data;try{data=await response.json()}catch{throw new Error('Сервер вернул не JSON. Проверьте адрес API.')}
+  if(!response.ok)throw new Error(data?.error?.message||('Ошибка API: HTTP '+response.status));
+  return data;
+ }
+ async function connect(){
+  if(!base()){status(false,'Укажите адрес API');return}
+  $('connectBtn').disabled=true;$('connectBtn').textContent='Проверяем…';
+  try{
+   const data=await request('/models');
+   const available=(data.data||[]).map(x=>x.id);
+   [...model.options].forEach(o=>{if(o.value!=='auto'&&o.value!=='dimacore'&&o.value!=='granite')o.remove()});
+   if(available.includes('auto'))model.value='auto';
+   status(true,'API подключён');
+   addMessage('assistant','Подключение успешно. Доступные модели: '+(available.join(', ')||'список не получен')+'. Можете начинать диалог.');
+  }catch(e){status(false,'Ошибка подключения');addMessage('assistant',e.message,true)}
+  finally{$('connectBtn').disabled=false;$('connectBtn').textContent='Подключить'}
+ }
+ async function send(){
+  const text=$('prompt').value.trim();if(!text||busy)return;
+  if(!key.value.trim()){addMessage('assistant','Сначала вставьте API-ключ и нажмите «Подключить».',true);return}
+  $('prompt').value='';addMessage('user',text);history.push({role:'user',content:text});
+  busy=true;$('sendBtn').disabled=true;$('sendBtn').textContent='…';
+  const pending=addMessage('assistant','Думаю…');
+  try{
+   const data=await request('/chat/completions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:model.value,messages:history.slice(-20),max_tokens:Number($('maxTokens').value),stream:false})});
+   const answer=data.choices?.[0]?.message?.content;
+   if(typeof answer!=='string')throw new Error('API вернул ответ в неожиданном формате.');
+   pending.textContent=answer;history.push({role:'assistant',content:answer});$('modelCaption').textContent='Модель: '+(data.model||model.value);
+   status(true,'API подключён');
+  }catch(e){pending.textContent=e.message;pending.classList.add('error');history.pop();status(false,'Ошибка запроса')}
+  finally{busy=false;$('sendBtn').disabled=false;$('sendBtn').textContent='Отправить';messagesEl.scrollTop=messagesEl.scrollHeight}
+ }
+ $('connectBtn').addEventListener('click',connect);
+ $('sendBtn').addEventListener('click',send);
+ $('toggleKey').addEventListener('click',()=>{key.type=key.type==='password'?'text':'password'});
+ $('clearBtn').addEventListener('click',()=>{history=[];messagesEl.innerHTML='<div class="welcome" id="welcome"><div class="orb">✦</div><h2>Чистый лист</h2><p>Новый диалог готов.</p></div>'});
+ $('model').addEventListener('change',()=>{$('modelCaption').textContent='Модель: '+model.options[model.selectedIndex].text});
+ $('prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
+ document.querySelectorAll('[data-prompt]').forEach(b=>b.addEventListener('click',()=>{$('prompt').value=b.dataset.prompt;$('prompt').focus()}));
+})();
+</script>
+</body>
+</html>
