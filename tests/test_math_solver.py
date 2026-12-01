@@ -24,7 +24,7 @@ class LocalMathSolverTests(unittest.TestCase):
         self.assertIn("x = 3", result)
 
     def test_simplifies_expression(self):
-        self.assertIn("2*x", solve_math("упрости 2*x + 3*x"))
+        self.assertIn("5*x", solve_math("упрости 2*x + 3*x"))
 
     def test_rejects_python_execution(self):
         with self.assertRaises(MathInputError):
