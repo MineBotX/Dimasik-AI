@@ -868,13 +868,6 @@ class DimasikApp:
             bg=self.BG, fg=self.MUTED, wraplength=690, justify="left",
             font=("Segoe UI", 8)
         ).pack(anchor="w", padx=20, pady=7)
-        tk.Label(win, text="Системный промт, созданный Димасиком", bg=self.BG, fg=self.TEXT).pack(anchor="w", padx=20)
-        prompt_box = tk.Text(win, height=9, bg=self.PANEL, fg=self.GREEN, relief="flat",
-                             wrap="word", font=("Cascadia Code", 9), padx=9, pady=8)
-        prompt_box.pack(fill="both", expand=True, padx=20, pady=7)
-        prompt_box.insert("1.0", "Промт появится здесь после генерации.")
-        status = tk.Label(win, text="API не запущен", bg=self.BG, fg=self.MUTED)
-        status.pack(anchor="w", padx=20, pady=4)
         key_box = tk.Entry(win, bg=self.PANEL, fg=self.TEXT, relief="flat", state="readonly")
         key_box.pack(fill="x", padx=20, pady=5)
 
@@ -891,8 +884,6 @@ class DimasikApp:
                 key_box.delete(0, "end")
                 key_box.insert(0, token)
                 key_box.configure(state="readonly")
-                endpoint = "http://127.0.0.1:%d/v1/chat/completions" % self.api_http_server.server_port
-                status.configure(text="Ключ создан. API: " + endpoint, fg=self.GREEN)
             except Exception as exc:
                 messagebox.showerror("API-ключ", str(exc), parent=win)
 
@@ -911,7 +902,6 @@ class DimasikApp:
                 messagebox.showinfo("Нужна Granite", "Сначала установи Granite кнопкой «Модель ИИ».", parent=win)
                 return
             create_btn.configure(state="disabled")
-            status.configure(text="Granite составляет системный промт…", fg=self.ACCENT)
             def worker():
                 try:
                     generated = CODE_WRITER.generate_chat(
@@ -930,20 +920,16 @@ class DimasikApp:
                         self.api_thread = threading.Thread(target=self.api_http_server.serve_forever, daemon=True)
                         self.api_thread.start()
                     token = task_api_server.create_key("API-генератор", rpm=30)
-                    endpoint = "http://127.0.0.1:%d/v1/chat/completions" % self.api_http_server.server_port
                     def done():
-                        prompt_box.delete("1.0", "end")
-                        prompt_box.insert("1.0", generated)
                         key_box.configure(state="normal")
                         key_box.delete(0, "end")
                         key_box.insert(0, token)
                         key_box.configure(state="readonly")
-                        status.configure(text="Запущен: " + endpoint, fg=self.GREEN)
                         create_btn.configure(state="normal")
                     self.root.after(0, done)
                 except Exception as exc:
                     msg = str(exc)
-                    self.root.after(0, lambda: (status.configure(text="Ошибка: " + msg, fg="#ff8585"),
+                    self.root.after(0, lambda: (messagebox.showerror("API-генератор", msg, parent=win),
                                                 create_btn.configure(state="normal")))
             threading.Thread(target=worker, daemon=True).start()
 
