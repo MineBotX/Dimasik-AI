@@ -60,6 +60,13 @@ class ApiKeyTests(unittest.TestCase):
             api_server.create_key("valid", rpm=0)
 
 
+class ModelDiscoveryTests(unittest.TestCase):
+    def test_every_accepted_model_is_discoverable(self):
+        listed = {item["id"] for item in api_server.AVAILABLE_MODELS}
+        self.assertEqual(listed, set(api_server.MODEL_ALIASES))
+        self.assertIn("auto", listed)
+
+
 class CorsTests(unittest.TestCase):
     def test_only_local_crosshair_origins_are_allowed(self):
         handler = object.__new__(api_server.ApiHandler)
