@@ -39,6 +39,14 @@ MAX_BODY = 64 * 1024
 DEFAULT_RPM = 30
 MODEL_ID = "dimasik"
 MODEL_ALIASES = {"dimasik": "auto", "auto": "auto", "all": "auto", "granite": "granite", "dimacore": "dimacore"}
+# Keep the discovery endpoint in sync with every accepted model identifier.
+AVAILABLE_MODELS = (
+    {"id": "auto", "object": "model", "created": 0, "owned_by": "dimasik"},
+    {"id": "dimacore", "object": "model", "created": 0, "owned_by": "dimasik"},
+    {"id": "granite", "object": "model", "created": 0, "owned_by": "ibm-granite"},
+    {"id": "dimasik", "object": "model", "created": 0, "owned_by": "dimasik"},
+    {"id": "all", "object": "model", "created": 0, "owned_by": "dimasik"},
+)
 _coder = LocalCoder(ROOT)
 _brain = DimasikBrain()
 _rate_lock = threading.Lock()
@@ -271,12 +279,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 return
             self._send(200, {
                 "object": "list",
-                "data": [
-                    {"id": "dimacore", "object": "model", "created": 0, "owned_by": "dimasik"},
-                    {"id": "granite", "object": "model", "created": 0, "owned_by": "ibm-granite"},
-                    {"id": "all", "object": "model", "created": 0, "owned_by": "dimasik"},
-                    {"id": MODEL_ID, "object": "model", "created": 0, "owned_by": "dimasik"},
-                ],
+                "data": [dict(model) for model in AVAILABLE_MODELS],
             })
             return
         self._error(404, "Endpoint not found.", "not_found")
