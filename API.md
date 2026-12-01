@@ -100,7 +100,7 @@ $headers = @{ Authorization = "Bearer $env:DIMASIK_API_KEY" }
 Invoke-RestMethod -Uri "http://127.0.0.1:8787/v1/models" -Headers $headers
 ```
 
-Сервер возвращает идентификаторы `dimacore`, `granite`, `all` и `dimasik`. В новых интеграциях используйте `auto`, `dimacore` или `granite` в запросах чата.
+Сервер возвращает все поддерживаемые идентификаторы: `auto`, `dimacore`, `granite`, а также совместимые псевдонимы `dimasik` и `all`. Для новых интеграций используйте `auto`, `dimacore` или `granite`.
 
 ## 8. Запрос на генерацию ответа
 
