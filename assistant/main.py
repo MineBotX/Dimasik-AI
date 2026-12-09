@@ -17,7 +17,13 @@ from urllib.parse import quote_plus
 import pyttsx3
 import requests
 import sounddevice as sd
-from vosk import KaldiRecognizer, Model
+try:
+    from vosk import KaldiRecognizer, Model
+    VOSK_IMPORT_ERROR = ""
+except Exception as _vosk_import_exc:
+    KaldiRecognizer = None
+    Model = None
+    VOSK_IMPORT_ERROR = str(_vosk_import_exc)
 from brain import DimasikBrain
 from math_solver import is_math_request, solve_math, MathInputError
 from github_manager import GitHubManager
@@ -1246,23 +1252,49 @@ class DimasikApp:
 
     def initialize(self):
         configure_voice()
-        if not VOSK_MODEL.is_dir():
-            self.set_status("Не найдена модель речи", "#ff7777")
-            self._append("СИСТЕМА", "Не найдена модель Vosk:\n" + str(VOSK_MODEL) +
-                         "\nСкачай комплект с GitHub Actions, в котором есть папка models.", "system")
-            return
-        try:
-            self.model = Model(str(VOSK_MODEL))
-        except Exception as exc:
-            self.set_status("Ошибка модели", "#ff7777")
-            self._append("СИСТЕМА", "Не удалось загрузить модель речи: " + str(exc), "system")
-            return
+        # Ошибка Vosk не должна блокировать запуск текстового чата/API.
+        voice_error = VOSK_IMPORT_ERROR
+        if Model is None:
+            voice_error = voice_error or "Пакет vosk недоступен."
+        else:
+            candidates = [VOSK_MODEL]
+            models_root = ROOT / "models"
+            if models_root.is_dir():
+                candidates.extend(path.parent.parent for path in models_root.glob("**/conf/model.conf"))
+            model_path = next((
+                path for path in candidates
+                if path.is_dir()
+                and (path / "conf" / "model.conf").is_file()
+                and (path / "am" / "final.mdl").is_file()
+                and (path / "graph" / "words.txt").is_file()
+                and any((path / "graph" / name).is_file() for name in ("HCLr.fst", "HCLG.fst"))
+            ), None)
+            if model_path is None:
+                voice_error = "Папка модели найдена не полностью. Нужны conf/model.conf, am/final.mdl и файлы graph."
+            else:
+                try:
+                    self.model = Model(str(model_path))
+                except Exception as exc:
+                    voice_error = f"{type(exc).__name__}: {exc} (путь: {model_path})"
+
+        if voice_error:
+            self.model = None
+            self._append(
+                "СИСТЕМА",
+                "Голосовое распознавание недоступно: " + voice_error
+                + "\nТекстовый чат и локальный API продолжают работать. "
+                  "Переустанови модель речи через Install-Vosk-Model.bat.",
+                "system",
+            )
         if brain_ready():
-            self.set_status("Готов к работе", self.GREEN)
-            self._append("СИСТЕМА", "Готов к работе. Нажми «Включить микрофон» или напиши сообщение.", "system")
+            status = "Готов к работе" if not voice_error else "Готов · без голосового ввода"
+            self.set_status(status, self.GREEN if not voice_error else "#f4c76b")
+            self._append("СИСТЕМА", "Готов к работе. " +
+                         ("Нажми «Включить микрофон» или напиши сообщение."
+                          if not voice_error else "Голосовой ввод пока отключён; можешь писать сообщения."), "system")
         else:
             self.set_status("Нужно обучение ядра", "#f4c76b")
-            self._append("СИСТЕМА", "Распознавание речи готово. Моё собственное нейросетевое ядро ещё не обучено. Добавь примеры в training_data.txt и запусти train_brain.py.", "system")
+            self._append("СИСТЕМА", "Собственное нейросетевое ядро ещё не обучено. Добавь примеры в training_data.txt и запусти train_brain.py.", "system")
 
     def send_text(self):
         text = self.entry.get().strip()
@@ -1284,7 +1316,7 @@ class DimasikApp:
             self.set_status("Микрофон выключен", self.MUTED)
             return
         if self.model is None:
-            messagebox.showwarning("Димасик", "Модель распознавания речи не загружена. Проверь папку models.")
+            messagebox.showwarning("Димасик", "Голосовой ввод недоступен. Текстовый чат работает. Запусти Install-Vosk-Model.bat для восстановления модели речи.")
             return
         try:
             device = sd.query_devices(kind="input")
