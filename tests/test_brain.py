@@ -6,7 +6,7 @@ import numpy as np
 
 from assistant.brain import (
     BOS, CONTEXT_SIZE, EOS, MODEL_FORMAT_VERSION, PARAMETER_NAMES,
-    DimasikBrain, _backward_batch, _forward_batch, _make_examples,
+    CORE_VERSION, DimaCore, DimasikBrain, _backward_batch, _forward_batch, _make_examples,
     _softmax, _save_model, tokenize, train,
 )
 
@@ -28,7 +28,7 @@ def make_params(vocab_size=7, dim=8, hidden=12, seed=3):
     }
 
 
-class DimaCore20Tests(unittest.TestCase):
+class DimaCore30Tests(unittest.TestCase):
     def test_tokenize_handles_russian_and_punctuation(self):
         self.assertEqual(
             tokenize("Привет, Димасик! 2026"),
@@ -136,9 +136,11 @@ class DimaCore20Tests(unittest.TestCase):
                 self.assertIn("position_embeddings", saved.files)
                 self.assertIn("wq", saved.files)
 
-            brain = DimasikBrain(model_path)
+            brain = DimaCore(model_path)
+            self.assertEqual(CORE_VERSION, "3.0")
+            self.assertIsInstance(brain, DimasikBrain)
             self.assertTrue(brain.ready, brain.load_error)
-            answer = brain.answer("привет", max_tokens=12)
+            answer = brain.answer("привет", max_tokens=12, top_k=4)
             self.assertIsInstance(answer, str)
             self.assertTrue(answer.strip())
             self.assertLessEqual(len(tokenize(answer)), 12)
