@@ -381,7 +381,7 @@ def ask_local_ai(prompt):
         context = " ".join(item["content"] for item in list(history)[-4:])
         answer = BRAIN.answer(context)
         if not BRAIN.ready:
-            answer = "Для полноценного диалога скачай локальную модель ИИ кнопкой внизу окна. Пока доступно экспериментальное ядро DimaCore 2.0. " + answer
+            answer = "Для полноценного диалога скачай локальную модель ИИ кнопкой внизу окна. Пока доступно экспериментальное ядро DimaCore 3.0. " + answer
     history.append({"role": "assistant", "content": answer})
     if not is_file_analysis:
         KNOWLEDGE.remember(prompt, answer, source="conversation")
@@ -813,7 +813,7 @@ class DimasikApp:
         self.update_btn.pack(fill="x")
         tk.Label(
             self.root,
-            text="Димасик  •  Vosk  •  DimaCore 2.0  •  Granite  •  Stable Diffusion",
+            text="Димасик  •  Vosk  •  DimaCore 3.0  •  Granite  •  Stable Diffusion",
             bg=self.BG, fg="#9299a3", font=("Segoe UI", 8), pady=5,
         ).pack()
 
@@ -855,7 +855,7 @@ class DimasikApp:
             values=[
                 "Автоматически — DimaCore для простого, Granite для сложного",
                 "Granite 4.2 3B",
-                "DimaCore 2.0 — экспериментальное ядро",
+                "DimaCore 3.0 — экспериментальное ядро",
             ],
             state="readonly", font=("Segoe UI", 10)
         )
@@ -912,7 +912,7 @@ class DimasikApp:
                     selected = {
                         "Автоматически — DimaCore для простого, Granite для сложного": "auto",
                         "Granite 4.2 3B": "granite",
-                        "DimaCore 2.0 — экспериментальное ядро": "dimacore",
+                        "DimaCore 3.0 — экспериментальное ядро": "dimacore",
                     }.get(model.get(), "all")
                     task_api_server.save_profile("Специализированный API", task, generated, model=selected)
                     if self.api_http_server is None:
