@@ -11,8 +11,10 @@ from pathlib import Path
 
 try:
     from .brain import CORE_VERSION, DimaCore
+    from .dimacore_memory import get_memory_profile
 except ImportError:  # запуск файла напрямую
     from brain import CORE_VERSION, DimaCore
+    from dimacore_memory import get_memory_profile
 
 
 class Console:
@@ -36,6 +38,14 @@ class Console:
         print("Напиши сообщение или введи /help для списка команд. /exit — выход.\n")
 
     def status(self):
+        profile = get_memory_profile()
+        print(
+            f"ОЗУ: {profile.total_ram_gb:.1f} ГБ всего, "
+            f"{profile.available_ram_gb:.1f} ГБ свободно · "
+            f"профиль DimaCore: {profile.tier} "
+            f"(width={profile.width}, layers={profile.layers}, "
+            f"context={profile.context})"
+        )
         if self.brain.ready:
             dim = self.brain.params["embeddings"].shape[1]
             print(self.paint(
@@ -52,6 +62,7 @@ class Console:
         print("""Команды DimaCore 3.0:
   /help             показать эту справку
   /status           состояние модели и параметры
+  /ram              показать текущий профиль ОЗУ
   /clear            очистить историю текущего диалога
   /reload           повторно загрузить файл весов
   /temp ЧИСЛО       температура генерации, например /temp 0.7
@@ -91,6 +102,11 @@ DimaCore — небольшое экспериментальное ядро; к�
         elif name == "/status":
             self.status()
             print(f"Параметры: temperature={self.temperature:.2f}, top_k={self.top_k}, max_tokens={self.max_tokens}")
+        elif name == "/ram":
+            profile = get_memory_profile()
+            print("Профиль памяти:")
+            for key, value in profile.to_dict().items():
+                print(f"  {key}: {value}")
         elif name == "/clear":
             self.history.clear()
             print(self.paint("История очищена.", "32"))
