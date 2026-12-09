@@ -141,7 +141,9 @@ jobs:
           name: Dimasik ${{ github.sha }}
           body: "Build: ${{ github.sha }}
 
-Run Install-Dimasik.bat to install the locally trained Dimasik neural assistant. No Ollama or Qwen required."
-          files: Dimasik-Windows-GUI-x64.zip
+Recommended: download and run Dimasik-Setup-x64.exe. It installs the complete packaged application, Russian voice model and local runtimes. ZIP is also available for manual installation. Granite model weights are downloaded separately when selected in the app."
+          files: |
+            dist-installer/Dimasik-Setup-x64.exe
+            Dimasik-Windows-GUI-x64.zip
           overwrite_files: true
           make_latest: true
