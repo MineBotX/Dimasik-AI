@@ -44,20 +44,9 @@ if ($LASTEXITCODE -ne 0) { Fail "pip upgrade failed." }
 & $VenvPython -m pip install -r (Join-Path $Root "requirements.txt")
 if ($LASTEXITCODE -ne 0) { Fail "Python packages installation failed." }
 
-Write-Host "== Downloading Russian speech model ==" -ForegroundColor Cyan
-$Models = Join-Path $Root "models"
-$ModelDir = Join-Path $Models "vosk-model-small-ru-0.22"
-if (-not (Test-Path $ModelDir)) {
-    New-Item -ItemType Directory -Force -Path $Models | Out-Null
-    $ModelZip = Join-Path $env:TEMP "vosk-model-small-ru-0.22.zip"
-    try {
-        Invoke-WebRequest "https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip" -OutFile $ModelZip
-        Expand-Archive -LiteralPath $ModelZip -DestinationPath $Models -Force
-    } catch { Fail "Could not download or extract Vosk model: $($_.Exception.Message)" }
-    finally { if (Test-Path $ModelZip) { Remove-Item $ModelZip -Force -ErrorAction SilentlyContinue } }
-}
-if (-not (Test-Path (Join-Path $ModelDir "conf\model.conf"))) { Fail "Vosk model folder is incomplete. Delete the model folder and rerun setup." }
-
+Write-Host "== Проверка русской модели речи ==" -ForegroundColor Cyan
+& (Join-Path $Root "install-vosk-model.ps1")
+if ($LASTEXITCODE -ne 0) { Fail "Не удалось установить модель распознавания речи." }
 Write-Host "== Обучение собственного ядра Димасика ==" -ForegroundColor Cyan
 & $VenvPython (Join-Path $Root "train_brain.py")
 if ($LASTEXITCODE -ne 0) { Fail "Не удалось обучить собственное ядро." }
