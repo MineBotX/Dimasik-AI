@@ -17,6 +17,7 @@ on:
       - "Install-Vosk-Model.bat"
       - "install-vosk-model.ps1"
       - "setup.ps1"
+      - "installer.iss"
       - ".github/workflows/build-windows.yml"
 
 permissions:
@@ -114,11 +115,23 @@ jobs:
           Copy-Item install-vosk-model.ps1 $package
           Copy-Item Install-Vosk-Model.bat $package
           Compress-Archive -Path "$package/*" -DestinationPath Dimasik-Windows-GUI-x64.zip -Force
+      - name: Build single-file Windows installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          choco install innosetup --yes --no-progress
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) { throw "Inno Setup compiler was not installed." }
+          & $compiler installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
+          if (!(Test-Path "dist-installer/Dimasik-Setup-x64.exe")) { throw "Single-file installer was not created." }
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Dimasik-Windows-GUI-x64
-          path: Dimasik-Windows-GUI-x64.zip
+          name: Dimasik-Windows-Installer-x64
+          path: |
+            dist-installer/Dimasik-Setup-x64.exe
+            Dimasik-Windows-GUI-x64.zip
           if-no-files-found: error
           retention-days: 14
       - name: Publish rolling update release
