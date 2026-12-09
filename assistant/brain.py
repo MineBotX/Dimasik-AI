@@ -297,7 +297,10 @@ class DimasikBrain:
         return result[:1].upper() + result[1:]
 
 
-DimaCore = DimasikBrain  # Публичное имя ядра 3.0; старый импорт DimasikBrain сохранён.\n\n\ndef _make_examples(sentences, ids):
+DimaCore = DimasikBrain  # Публичное имя ядра 3.0; старый импорт DimasikBrain сохранён.
+
+
+def _make_examples(sentences, ids):
     examples = []
     unknown_id = ids[UNK]
     for sentence in sentences:
