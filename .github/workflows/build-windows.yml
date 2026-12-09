@@ -14,6 +14,9 @@ on:
       - "update.ps1"
       - "install-runtime.ps1"
       - "Install-Dimasik.bat"
+      - "Install-Vosk-Model.bat"
+      - "install-vosk-model.ps1"
+      - "setup.ps1"
       - ".github/workflows/build-windows.yml"
 
 permissions:
@@ -44,7 +47,11 @@ jobs:
           New-Item -ItemType Directory -Force models | Out-Null
           Invoke-WebRequest "https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip" -OutFile "$env:TEMP\vosk-model.zip"
           Expand-Archive -LiteralPath "$env:TEMP\vosk-model.zip" -DestinationPath models -Force
-          if (!(Test-Path "models/vosk-model-small-ru-0.22/conf/model.conf")) { throw "Vosk model download failed" }
+          $model = "models/vosk-model-small-ru-0.22"
+          if (!(Test-Path "$model/conf/model.conf") -or !(Test-Path "$model/am/final.mdl") -or !(Test-Path "$model/graph/words.txt")) { throw "Vosk model archive is incomplete" }
+          if (!(Test-Path "$model/graph/HCLr.fst") -and !(Test-Path "$model/graph/HCLG.fst")) { throw "Vosk graph files are missing" }
+      - name: Smoke-test Vosk model
+        run: python -c "from vosk import Model; Model('models/vosk-model-small-ru-0.22'); print('Vosk model loaded successfully')"
       - name: Download llama.cpp CPU runtime
         shell: pwsh
         run: |
@@ -104,6 +111,8 @@ jobs:
           Copy-Item dist/Dimasik (Join-Path $package "Dimasik") -Recurse -Force
           Copy-Item install-runtime.ps1 $package
           Copy-Item Install-Dimasik.bat $package
+          Copy-Item install-vosk-model.ps1 $package
+          Copy-Item Install-Vosk-Model.bat $package
           Compress-Archive -Path "$package/*" -DestinationPath Dimasik-Windows-GUI-x64.zip -Force
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
