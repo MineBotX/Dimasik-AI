@@ -1,4 +1,4 @@
-"""DimaCore 2.0: компактная контекстная attention-сеть на NumPy.
+"""DimaCore 3.0: компактная контекстная attention-сеть на NumPy.
 
 Это экспериментальная модель предсказания следующего токена, а не большая языковая модель.
 """
@@ -22,7 +22,8 @@ UNK = "<unk>"
 BOS = "<bos>"
 EOS = "<eos>"
 CONTEXT_SIZE = 24
-MODEL_FORMAT_VERSION = 3
+CORE_VERSION = "3.0"
+MODEL_FORMAT_VERSION = 3  # Совместимый формат весов DimaCore 2.0
 PARAMETER_NAMES = (
     "embeddings", "position_embeddings", "wq", "wk", "wv", "wo",
     "relative_bias", "w1", "b1", "w2", "b2",
@@ -136,7 +137,7 @@ def _backward_batch(
 
 
 class DimasikBrain:
-    """Загрузка, проверка и генерация текста моделью DimaCore 2.0."""
+    """Загрузка, проверка и генерация текста моделью DimaCore 3.0."""
 
     def __init__(self, model_path=MODEL_PATH):
         self.model_path = Path(model_path)
@@ -161,12 +162,12 @@ class DimasikBrain:
                 version = int(np.asarray(data["format_version"]).reshape(-1)[0])
                 if version != MODEL_FORMAT_VERSION:
                     raise ValueError(
-                        f"Формат весов версии {version} несовместим с DimaCore 2.0. "
+                        f"Формат весов версии {version} несовместим с DimaCore 3.0. "
                         "Установи новую сборку или переобучи модель командой python train_brain.py."
                     )
                 required = set(PARAMETER_NAMES) | {"vocab", "format_version"}
                 if not required.issubset(set(data.files)):
-                    raise ValueError("В файле DimaCore 2.0 отсутствуют необходимые массивы.")
+                    raise ValueError("В файле DimaCore 3.0 отсутствуют необходимые массивы.")
                 vocab = data["vocab"].astype(str).tolist()
                 params = {name: np.asarray(data[name], dtype=np.float32) for name in PARAMETER_NAMES}
 
@@ -217,7 +218,7 @@ class DimasikBrain:
         logits = _forward_batch(self._encode_context(context), self.params)[0]
         return logits.astype(np.float64, copy=False)
 
-    def answer(self, prompt, max_tokens=56, temperature=0.72, top_p=0.9) -> str:
+    def answer(self, prompt, max_tokens=56, temperature=0.72, top_p=0.9, top_k=40) -> str:
         """Генерирует короткий ответ с nucleus sampling и подавлением повторов."""
         if not self.ready:
             return (
@@ -231,8 +232,9 @@ class DimasikBrain:
             token_limit = max(1, min(128, int(max_tokens)))
             temperature = max(0.1, min(2.0, float(temperature)))
             top_p = max(0.1, min(1.0, float(top_p)))
+            top_k = max(1, min(len(self.vocab), int(top_k)))
         except (TypeError, ValueError):
-            token_limit, temperature, top_p = 56, 0.72, 0.9
+            token_limit, temperature, top_p, top_k = 56, 0.72, 0.9, 40
 
         context = [BOS] + prompt_tokens[-CONTEXT_SIZE:]
         generated: list[str] = []
@@ -259,6 +261,12 @@ class DimasikBrain:
                             if repeated is not None:
                                 logits[repeated] -= 1.5
 
+                # Сначала ограничиваем кандидатов top-k, затем применяем nucleus sampling.
+                if top_k < len(logits):
+                    cutoff = np.argpartition(logits, -top_k)[-top_k:]
+                    filtered = np.full_like(logits, -np.inf)
+                    filtered[cutoff] = logits[cutoff]
+                    logits = filtered
                 probs = _softmax(logits / temperature)
                 order = np.argsort(probs)[::-1]
                 ordered_probs = probs[order]
@@ -289,7 +297,7 @@ class DimasikBrain:
         return result[:1].upper() + result[1:]
 
 
-def _make_examples(sentences, ids):
+DimaCore = DimasikBrain  # Публичное имя ядра 3.0; старый импорт DimasikBrain сохранён.\n\n\ndef _make_examples(sentences, ids):
     examples = []
     unknown_id = ids[UNK]
     for sentence in sentences:
@@ -318,7 +326,7 @@ def _loss_for_examples(examples, params, batch_size=256):
 
 
 def _save_model(model_path, vocab, params):
-    """Атомарно сохраняет DimaCore 2.0 и встроенный словарь."""
+    """Атомарно сохраняет DimaCore 3.0 и встроенный словарь."""
     model_path = Path(model_path)
     model_path.parent.mkdir(parents=True, exist_ok=True)
     temp_model = model_path.with_name(model_path.name + ".tmp")
@@ -341,7 +349,7 @@ def _save_model(model_path, vocab, params):
 def train(data_path=None, epochs=60, embedding_size=32, hidden_size=64,
           learning_rate=0.001, model_path=None, validation_split=0.15,
           patience=12, seed=2026, min_token_frequency=2):
-    """Обучает DimaCore 2.0 с attention и регуляризацией для малого корпуса."""
+    """Обучает DimaCore 3.0 с attention и регуляризацией для малого корпуса."""
     data_path = Path(data_path or ROOT / "training_data.txt")
     model_path = Path(model_path or MODEL_PATH)
     raw_lines = data_path.read_text(encoding="utf-8").splitlines()
@@ -452,7 +460,7 @@ def train(data_path=None, epochs=60, embedding_size=32, hidden_size=64,
             epochs_without_improvement += 1
         if (epoch + 1) == 1 or (epoch + 1) % 10 == 0:
             label = "val_loss" if val_examples else "train_loss"
-            print(f"DimaCore 2.0 Epoch {epoch + 1}/{epochs} - train_loss: {train_loss:.4f}; {label}: {monitored_loss:.4f}")
+            print(f"DimaCore 3.0 Epoch {epoch + 1}/{epochs} - train_loss: {train_loss:.4f}; {label}: {monitored_loss:.4f}")
         if epochs_without_improvement >= patience:
             print(f"Early stopping: no improvement for {patience} epochs.")
             break
@@ -466,6 +474,6 @@ def train(data_path=None, epochs=60, embedding_size=32, hidden_size=64,
 if __name__ == "__main__":
     vocab_size, example_count = train()
     print(
-        f"DimaCore 2.0 training complete. Vocabulary: {vocab_size}; "
+        f"DimaCore 3.0 training complete. Vocabulary: {vocab_size}; "
         f"training pairs: {example_count}."
     )
