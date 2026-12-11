@@ -39,6 +39,7 @@ from modern_widgets import RoundedButton, RoundedPanel
 from image_generator import LocalImageGenerator, is_image_request
 from productivity import ProductivityStore
 from file_reader import read_document, SUPPORTED_EXTENSIONS
+from agent_mode import AgentEngine
 
 ROOT = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config.json"
@@ -565,6 +566,8 @@ class DimasikApp:
         self._image_previews = []
         self.api_http_server = None
         self.api_thread = None
+        self.agent_enabled = False
+        self.agent_engine = AgentEngine(ROOT, self._agent_plan)
         task_api_server._coder = CODE_WRITER
         self._build()
         self.root.protocol("WM_DELETE_WINDOW", self.close)
@@ -760,6 +763,13 @@ class DimasikApp:
             border=self.BORDER, canvas_bg=self.PANEL,
         )
         self.send_btn.pack(side="right")
+        self.agent_btn = RoundedButton(
+            compose_row, text="🤖 Агент: выкл", command=self.toggle_agent,
+            bg=self.PANEL2, fg=self.TEXT, activebackground="#2a3d5e",
+            font=("Segoe UI", 9, "bold"), padx=12, pady=8, radius=10,
+            border=self.BORDER, canvas_bg=self.PANEL,
+        )
+        self.agent_btn.pack(side="right", padx=(0, 8))
 
         # Правая колонка со статусом и локальными компонентами
         def info_panel(title, value, detail="", color=None):
@@ -1303,9 +1313,36 @@ class DimasikApp:
         self.entry.delete(0, "end")
         self._submit_prompt(text)
 
+    def toggle_agent(self):
+        self.agent_enabled = not self.agent_enabled
+        self.agent_btn.configure(
+            text="🤖 Агент: ВКЛ" if self.agent_enabled else "🤖 Агент: выкл",
+            bg="#285b49" if self.agent_enabled else self.PANEL2,
+        )
+        self.set_status("Режим ИИ-агента включён" if self.agent_enabled else "Обычный режим чата",
+                        self.GREEN if self.agent_enabled else self.ACCENT)
+
+    def _agent_plan(self, prompt):
+        return CODE_WRITER.generate_chat(
+            prompt, conversation=[], max_tokens=700,
+            personality="Строго следуй формату JSON. Не выдумывай результаты инструментов.",
+        )
+
     def _answer_text(self, text):
         try:
-            execute_command(text)
+            if self.agent_enabled:
+                self.set_status("ИИ-агент выполняет задачу…", self.ACCENT)
+                result = self.agent_engine.run(text)
+                answer = result.answer
+                if result.steps:
+                    answer += "\n\nШаги агента: " + str(len(result.steps))
+                    for step in result.steps:
+                        answer += "\n" + str(step["step"]) + ". " + step["tool"] + ": " + step["result"][:500]
+                speak(answer)
+            else:
+                execute_command(text)
+        except Exception as exc:
+            speak("Ошибка ИИ-агента: " + str(exc))
         finally:
             self.root.after(0, lambda: self.send_btn.configure(state="normal"))
 
