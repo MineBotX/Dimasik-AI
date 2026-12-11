@@ -175,6 +175,7 @@ class AgentEngine:
             match = re.search(r"\{.*\}", str(raw), re.S)
             if not match:
                 return AgentResult("Агент не вернул корректное JSON-действие. Ответ модели: " + str(raw)[:2000], steps)
+            action = {}
             try:
                 action = json.loads(match.group(0))
                 if not isinstance(action, dict):
