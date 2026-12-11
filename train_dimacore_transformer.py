@@ -1,62 +1,124 @@
-"""Train the optional DimaCore Transformer from UTF-8 text examples."""
+"""Train DimaCore with validation, resumable checkpoints and safe device settings."""
 from __future__ import annotations
 
 import argparse
+import math
 from pathlib import Path
 
 from assistant.dimacore_memory import get_memory_profile
 from assistant.dimacore_transformer import (
-    ByteTokenizer, DimaCoreTransformer, TransformerConfig, save_checkpoint,
+    ByteTokenizer, DimaCoreTransformer, TransformerConfig,
+    load_checkpoint, save_checkpoint, torch,
 )
 
 
-def train(data_path, output_path, steps=1000, learning_rate=3e-4, device="auto"):
-    try:
-        import torch
-        import torch.nn.functional as F
-    except ImportError as exc:
-        raise SystemExit(
-            "Для обучения Transformer установи PyTorch с https://pytorch.org/get-started/locally/"
-        ) from exc
+def _batch(data, batch_size, context, device):
+    starts = torch.randint(0, len(data) - context - 1, (batch_size,))
+    x = torch.stack([data[int(i):int(i) + context] for i in starts]).to(device)
+    y = torch.stack([data[int(i) + 1:int(i) + context + 1] for i in starts]).to(device)
+    return x, y
 
-    text = Path(data_path).read_text(encoding="utf-8")
-    tokenizer = ByteTokenizer()
-    tokens = tokenizer.encode(text, add_bos=True, add_eos=True)
-    profile = get_memory_profile()
-    config = TransformerConfig.from_memory_profile(profile)
-    if len(tokens) < config.context + 2:
-        raise ValueError("В training_data.txt слишком мало текста для выбранного контекста.")
 
+@torch.no_grad() if torch is not None else (lambda fn: fn)
+def evaluate(model, data, batch_size, context, device, batches=8):
+    if torch is None:
+        raise ImportError("PyTorch is not installed")
+    was_training = model.training
+    model.eval()
+    losses = []
+    for _ in range(batches):
+        x, y = _batch(data, batch_size, context, device)
+        logits = model(x)
+        losses.append(float(torch.nn.functional.cross_entropy(
+            logits.reshape(-1, model.config.vocab_size), y.reshape(-1)
+        )))
+    model.train(was_training)
+    return sum(losses) / len(losses)
+
+
+def train(data_path, output_path, steps=1000, learning_rate=3e-4, device="auto",
+          resume=False, save_every=250, validation_fraction=0.05):
+    if torch is None:
+        raise SystemExit("Для обучения установи PyTorch: https://pytorch.org/get-started/locally/")
+    if not 1 <= int(steps) <= 1_000_000:
+        raise ValueError("steps должен быть в диапазоне 1..1000000")
+    if not 0 < float(learning_rate) <= 0.01:
+        raise ValueError("learning_rate должен быть в диапазоне (0, 0.01]")
+    if not 0 < float(validation_fraction) < 0.5:
+        raise ValueError("validation_fraction должен быть в диапазоне (0, 0.5)")
     if device == "auto":
         device = "cuda" if torch.cuda.is_available() else "cpu"
+    if device == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("Запрошен CUDA, но PyTorch не обнаружил совместимую видеокарту")
+
+    raw = Path(data_path).read_text(encoding="utf-8")
+    if len(raw.strip()) < 1000:
+        raise ValueError("Корпус слишком мал. Добавь хотя бы несколько тысяч символов качественного текста.")
+    ids = ByteTokenizer().encode(raw, add_bos=True, add_eos=True)
+    profile = get_memory_profile()
+    config = TransformerConfig.from_memory_profile(profile)
+    split = max(config.context + 2, int(len(ids) * (1 - validation_fraction)))
+    split = min(split, len(ids) - config.context - 2)
+    train_data = torch.tensor(ids[:split], dtype=torch.long)
+    val_data = torch.tensor(ids[split:], dtype=torch.long)
+    if len(train_data) <= config.context + 1 or len(val_data) <= config.context + 1:
+        raise ValueError("Недостаточно текста для обучающей и проверочной выборок.")
+
+    target = Path(output_path)
     target_device = torch.device(device)
-    model = DimaCoreTransformer(config).to(target_device)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate)
-    batch_size = max(1, min(profile.batch_size, 8))
-    accumulation = max(1, profile.gradient_accumulation)
+    batch_size = max(1, min(int(profile.batch_size), 8))
+    accumulation = max(1, int(profile.gradient_accumulation))
+    start_step = 0
+    if resume:
+        if not target.is_file():
+            raise FileNotFoundError(f"Чекпойнт для продолжения не найден: {target}")
+        model, payload = load_checkpoint(target, map_location=target_device)
+        if model.config != config:
+            raise ValueError("Профиль памяти изменился: конфигурация чекпойнта не совпадает. Запусти без --resume.")
+        model = model.to(target_device)
+        optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=0.1, betas=(0.9, 0.95))
+        if "optimizer" in payload:
+            optimizer.load_state_dict(payload["optimizer"])
+        start_step = int(payload.get("step", 0))
+    else:
+        model = DimaCoreTransformer(config).to(target_device)
+        optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=0.1, betas=(0.9, 0.95))
+
+    use_amp = target_device.type == "cuda"
+    scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     model.train()
-
-    data = torch.tensor(tokens, dtype=torch.long)
-    for step in range(1, steps + 1):
+    for step in range(start_step + 1, start_step + int(steps) + 1):
+        # Warm-up followed by cosine decay; learning rate never reaches zero.
+        warmup = min(1.0, step / max(10, int(steps * 0.03)))
+        progress = min(1.0, (step - start_step) / max(1, steps))
+        lr = learning_rate * warmup * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * progress)))
+        for group in optimizer.param_groups:
+            group["lr"] = lr
         optimizer.zero_grad(set_to_none=True)
-        total_loss = 0.0
+        running = 0.0
         for _ in range(accumulation):
-            starts = torch.randint(0, len(data) - config.context - 1, (batch_size,))
-            x = torch.stack([data[s:s + config.context] for s in starts]).to(target_device)
-            y = torch.stack([data[s + 1:s + config.context + 1] for s in starts]).to(target_device)
-            logits = model(x)
-            loss = F.cross_entropy(logits.reshape(-1, config.vocab_size), y.reshape(-1))
-            (loss / accumulation).backward()
-            total_loss += float(loss.detach())
+            x, y = _batch(train_data, batch_size, config.context, target_device)
+            with torch.autocast(device_type=target_device.type, dtype=torch.float16,
+                                enabled=use_amp):
+                logits = model(x)
+                loss = torch.nn.functional.cross_entropy(
+                    logits.reshape(-1, config.vocab_size), y.reshape(-1)
+                )
+            scaler.scale(loss / accumulation).backward()
+            running += float(loss.detach())
+        scaler.unscale_(optimizer)
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-        optimizer.step()
-        if step == 1 or step % 50 == 0 or step == steps:
-            print(
-                f"step {step}/{steps} · loss {total_loss / accumulation:.4f} "
-                f"· device {target_device} · RAM profile {profile.tier}"
-            )
+        scaler.step(optimizer)
+        scaler.update()
 
-    save_checkpoint(output_path, model, optimizer=optimizer, step=steps)
+        if step == start_step + 1 or step % 50 == 0 or step == start_step + steps:
+            val_loss = evaluate(model, val_data, batch_size, config.context, target_device)
+            print(f"step {step} · train {running / accumulation:.4f} · val {val_loss:.4f} "
+                  f"· lr {lr:.2e} · {target_device} · RAM {profile.tier}")
+        if save_every > 0 and (step % save_every == 0 or step == start_step + steps):
+            save_checkpoint(target, model, optimizer, step,
+                            metadata={"train_tokens": len(train_data), "val_tokens": len(val_data),
+                                      "device": str(target_device), "ram_profile": profile.tier})
     return config
 
 
@@ -64,14 +126,18 @@ def main():
     parser = argparse.ArgumentParser(description="Обучение DimaCore Transformer")
     parser.add_argument("--data", default="training_data.txt")
     parser.add_argument("--output", default="brain/dimacore_transformer.pt")
-    parser.add_argument("--steps", type=int, default=1000)
+    parser.add_argument("--steps", type=int, default=1000, help="число дополнительных шагов обучения")
     parser.add_argument("--learning-rate", type=float, default=3e-4)
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
+    parser.add_argument("--resume", action="store_true", help="продолжить обучение из --output")
+    parser.add_argument("--save-every", type=int, default=250)
+    parser.add_argument("--validation-fraction", type=float, default=0.05)
     args = parser.parse_args()
-    if not 1 <= args.steps <= 1_000_000:
-        parser.error("--steps должен быть в диапазоне 1..1000000")
-    config = train(args.data, args.output, args.steps, args.learning_rate, args.device)
-    print("Чекпойнт сохранён. Конфигурация:", config.to_dict())
+    if args.save_every < 0:
+        parser.error("--save-every не может быть отрицательным")
+    config = train(args.data, args.output, args.steps, args.learning_rate, args.device,
+                   args.resume, args.save_every, args.validation_fraction)
+    print("Конфигурация DimaCore:", config.to_dict())
 
 
 if __name__ == "__main__":
