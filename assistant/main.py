@@ -61,6 +61,7 @@ DEFAULTS = {
     "roast_mode_enabled": False,
     "roast_mode_level": "medium",
     "search_url": "https://www.google.com/search?q={query}",
+    "gemini_api_key": "",
     "websites": {
         "youtube": "https://www.youtube.com",
         "ютуб": "https://www.youtube.com",
