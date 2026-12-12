@@ -37,7 +37,7 @@ def evaluate(model, data, batch_size, context, device, batches=8):
 
 
 def train(data_path, output_path, steps=1000, learning_rate=3e-4, device="auto",
-          resume=False, save_every=250, validation_fraction=0.05):
+          resume=False, save_every=250, validation_fraction=0.05, seed=42):
     if torch is None:
         raise SystemExit("Для обучения установи PyTorch: https://pytorch.org/get-started/locally/")
     if not 1 <= int(steps) <= 1_000_000:
@@ -46,6 +46,11 @@ def train(data_path, output_path, steps=1000, learning_rate=3e-4, device="auto",
         raise ValueError("learning_rate должен быть в диапазоне (0, 0.01]")
     if not 0 < float(validation_fraction) < 0.5:
         raise ValueError("validation_fraction должен быть в диапазоне (0, 0.5)")
+    if not 0 <= int(seed) <= 2**32 - 1:
+        raise ValueError("seed должен быть в диапазоне 0..4294967295")
+    torch.manual_seed(int(seed))
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(int(seed))
     if device == "auto":
         device = "cuda" if torch.cuda.is_available() else "cpu"
     if device == "cuda" and not torch.cuda.is_available():
@@ -132,11 +137,12 @@ def main():
     parser.add_argument("--resume", action="store_true", help="продолжить обучение из --output")
     parser.add_argument("--save-every", type=int, default=250)
     parser.add_argument("--validation-fraction", type=float, default=0.05)
+    parser.add_argument("--seed", type=int, default=42, help="seed для воспроизводимого старта обучения")
     args = parser.parse_args()
     if args.save_every < 0:
         parser.error("--save-every не может быть отрицательным")
     config = train(args.data, args.output, args.steps, args.learning_rate, args.device,
-                   args.resume, args.save_every, args.validation_fraction)
+                   args.resume, args.save_every, args.validation_fraction, args.seed)
     print("Конфигурация DimaCore:", config.to_dict())
 
 
