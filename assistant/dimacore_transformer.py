@@ -177,19 +177,38 @@ if nn is not None:
 
         @torch.no_grad()
         def generate(self, token_ids, max_new_tokens=128, temperature=0.8, top_k=40,
-                     top_p=0.92, repetition_penalty=1.08):
-            if token_ids.ndim != 2 or token_ids.shape[0] != 1:
-                raise ValueError("generate currently expects one prompt (batch size 1)")
-            if not 0 < float(temperature) <= 5:
-                raise ValueError("temperature must be in (0, 5]")
-            if not 0 < float(top_p) <= 1:
-                raise ValueError("top_p must be in (0, 1]")
+                     top_p=0.92, repetition_penalty=1.08, min_new_tokens=0):
+            """Generate one sequence with validated sampling controls and safe special-token handling."""
+            if token_ids.ndim != 2 or token_ids.shape[0] != 1 or token_ids.shape[1] < 1:
+                raise ValueError("generate expects one non-empty prompt (shape [1, sequence])")
+            if token_ids.dtype not in (torch.int8, torch.int16, torch.int32, torch.int64, torch.uint8):
+                raise ValueError("token_ids must contain integer token IDs")
+            if torch.any(token_ids < 0) or torch.any(token_ids >= self.config.vocab_size):
+                raise ValueError("prompt contains token IDs outside the configured vocabulary")
+            temperature = float(temperature)
+            top_p = float(top_p)
+            repetition_penalty = float(repetition_penalty)
+            top_k = int(top_k)
+            max_new_tokens = int(max_new_tokens)
+            min_new_tokens = int(min_new_tokens)
+            if not math.isfinite(temperature) or not 0 < temperature <= 5:
+                raise ValueError("temperature must be finite and in (0, 5]")
+            if not math.isfinite(top_p) or not 0 < top_p <= 1:
+                raise ValueError("top_p must be finite and in (0, 1]")
+            if not math.isfinite(repetition_penalty) or repetition_penalty < 1:
+                raise ValueError("repetition_penalty must be finite and >= 1")
+            if top_k < 0 or max_new_tokens < 0 or min_new_tokens < 0:
+                raise ValueError("top_k, max_new_tokens and min_new_tokens cannot be negative")
+            if min_new_tokens > max_new_tokens:
+                raise ValueError("min_new_tokens cannot exceed max_new_tokens")
             self.eval()
-            for _ in range(max(0, min(4096, int(max_new_tokens)))):
+            for generated_count in range(min(max_new_tokens, 4096)):
                 context = token_ids[:, -self.config.context:]
                 logits = self(context)[:, -1, :].float()
                 logits[:, ByteTokenizer.PAD] = -torch.inf
                 logits[:, ByteTokenizer.BOS] = -torch.inf
+                if generated_count < min_new_tokens:
+                    logits[:, ByteTokenizer.EOS] = -torch.inf
                 if repetition_penalty > 1:
                     seen = torch.unique(token_ids[0])
                     seen = seen[(seen != ByteTokenizer.EOS) & (seen < VOCAB_SIZE)]
@@ -197,18 +216,21 @@ if nn is not None:
                         logits[:, seen] < 0, logits[:, seen] * repetition_penalty,
                         logits[:, seen] / repetition_penalty,
                     )
-                logits = logits / float(temperature)
+                logits = logits / temperature
                 if top_k > 0:
-                    k = min(int(top_k), logits.shape[-1])
+                    k = min(top_k, logits.shape[-1])
                     cutoff = torch.topk(logits, k).values[:, -1, None]
                     logits = logits.masked_fill(logits < cutoff, -torch.inf)
                 probs = F.softmax(logits, dim=-1)
+                if not torch.isfinite(probs).all() or torch.any(probs.sum(dim=-1) <= 0):
+                    raise RuntimeError("generation produced an invalid probability distribution")
                 if top_p < 1:
                     sorted_probs, sorted_idx = torch.sort(probs, descending=True)
                     remove = sorted_probs.cumsum(-1) - sorted_probs >= top_p
                     remove[:, 0] = False
-                    probs.scatter_(1, sorted_idx, sorted_probs.masked_fill(remove, 0.0))
-                    probs = probs / probs.sum(dim=-1, keepdim=True)
+                    filtered = torch.zeros_like(probs)
+                    filtered.scatter_(1, sorted_idx, sorted_probs.masked_fill(remove, 0.0))
+                    probs = filtered / filtered.sum(dim=-1, keepdim=True).clamp_min(1e-12)
                 next_token = torch.multinomial(probs, num_samples=1)
                 token_ids = torch.cat((token_ids, next_token), dim=1)
                 if int(next_token[0, 0]) == ByteTokenizer.EOS:
