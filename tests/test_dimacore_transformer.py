@@ -52,6 +52,34 @@ class DimaCoreTransformerTests(unittest.TestCase):
         torch_module.testing.assert_close(a[:, :3], b[:, :3])
 
     @unittest.skipIf(torch is None, "PyTorch is an optional dependency")
+    def test_generation_rejects_empty_prompt_and_invalid_sampling(self):
+        import torch as torch_module
+        model = DimaCoreTransformer(
+            TransformerConfig(width=24, layers=1, heads=3, context=16, dropout=0)
+        )
+        with self.assertRaises(ValueError):
+            model.generate(torch_module.empty((1, 0), dtype=torch_module.long))
+        with self.assertRaises(ValueError):
+            model.generate(torch_module.tensor([[ByteTokenizer.BOS]]), temperature=float("nan"))
+        with self.assertRaises(ValueError):
+            model.generate(torch_module.tensor([[ByteTokenizer.BOS]]), top_p=0)
+        with self.assertRaises(ValueError):
+            model.generate(torch_module.tensor([[ByteTokenizer.BOS]]), min_new_tokens=3,
+                           max_new_tokens=2)
+
+    @unittest.skipIf(torch is None, "PyTorch is an optional dependency")
+    def test_generation_never_emits_padding_or_bos(self):
+        import torch as torch_module
+        torch_module.manual_seed(11)
+        model = DimaCoreTransformer(
+            TransformerConfig(width=24, layers=1, heads=3, context=16, dropout=0)
+        )
+        prompt = torch_module.tensor([[ByteTokenizer.BOS, 72, 105]])
+        generated = model.generate(prompt, max_new_tokens=8, temperature=0.8)
+        self.assertFalse(torch_module.any(generated[0, prompt.shape[1]:] == ByteTokenizer.PAD))
+        self.assertFalse(torch_module.any(generated[0, prompt.shape[1]:] == ByteTokenizer.BOS))
+
+    @unittest.skipIf(torch is None, "PyTorch is an optional dependency")
     def test_checkpoint_round_trip(self):
         config = TransformerConfig(width=24, layers=1, heads=3, context=16)
         model = DimaCoreTransformer(config)
