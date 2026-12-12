@@ -9,6 +9,17 @@ class DialogueTests(unittest.TestCase):
         self.assertIsNotNone(answer)
         self.assertIn("Я Димасик", answer)
 
+    def test_capabilities_question_gets_offline_reply_without_search(self):
+        answer = conversational_reply("Что ты умеешь?")
+        self.assertIsNotNone(answer)
+        self.assertIn("решать математические задачи", answer)
+        self.assertIn("Поиск в интернете запускаю", answer)
+
+    def test_capability_phrasings_are_recognized(self):
+        for prompt in ("Что умеешь", "Какие у тебя функции?", "Чем ты можешь помочь?"):
+            with self.subTest(prompt=prompt):
+                self.assertIsNotNone(conversational_reply(prompt))
+
     def test_social_questions_get_offline_replies(self):
         self.assertIn("всё отлично", conversational_reply("Как дела").lower())
         self.assertIn("рад тебя слышать", conversational_reply("Привет").lower())
