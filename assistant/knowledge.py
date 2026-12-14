@@ -3,6 +3,8 @@ import re
 import sqlite3
 from contextlib import closing
 import time
+from html.parser import HTMLParser
+from urllib.parse import urlparse
 
 import requests
 
@@ -10,6 +12,37 @@ try:
     from .search_backend import parse_search_results
 except ImportError:  # Running main.py directly from the assistant folder.
     from search_backend import parse_search_results
+
+
+
+
+
+class _ReadablePageParser(HTMLParser):
+    """Extract readable page text while ignoring scripts, styles and navigation."""
+    SKIP = {"script", "style", "noscript", "svg", "nav", "footer", "header", "form"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.skip_depth = 0
+        self.parts = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.SKIP:
+            self.skip_depth += 1
+        elif tag in {"p", "div", "br", "li", "h1", "h2", "h3", "article"}:
+            self.parts.append("\\n")
+
+    def handle_endtag(self, tag):
+        if tag in self.SKIP and self.skip_depth:
+            self.skip_depth -= 1
+        elif tag in {"p", "div", "li", "h1", "h2", "h3", "article"}:
+            self.parts.append("\\n")
+
+    def handle_data(self, data):
+        if not self.skip_depth:
+            value = " ".join(str(data).split())
+            if value:
+                self.parts.append(value)
 
 
 class LocalKnowledge:
@@ -124,6 +157,59 @@ class LocalKnowledge:
             "results": [],
             "error": "; ".join(errors) or "Поисковые системы не вернули результаты.",
         }
+
+    def read_web_pages(self, results, limit=3):
+        """Fetch result pages and return their readable text for model synthesis."""
+        pages = []
+        headers = {
+            "User-Agent": "Mozilla/5.0 (compatible; DimasikResearch/1.0)",
+            "Accept": "text/html,application/xhtml+xml",
+            "Accept-Language": "ru,en;q=0.8",
+        }
+        for item in list(results or [])[:max(1, min(5, int(limit)))]:
+            url = str(item.get("url") or "").strip()
+            parsed = urlparse(url)
+            if parsed.scheme not in ("http", "https") or not parsed.hostname:
+                continue
+            try:
+                response = requests.get(
+                    url, headers=headers, timeout=(5, 12), allow_redirects=True
+                )
+                response.raise_for_status()
+                content_type = response.headers.get("Content-Type", "").lower()
+                if content_type and "html" not in content_type and "text/" not in content_type:
+                    continue
+                parser = _ReadablePageParser()
+                parser.feed(response.text[:1_000_000])
+                text = re.sub(r"\\s+", " ", " ".join(parser.parts)).strip()
+                if len(text) < 250:
+                    continue
+                pages.append({
+                    "title": str(item.get("title") or parsed.netloc),
+                    "url": response.url,
+                    "text": text[:9000],
+                })
+            except (requests.RequestException, ValueError, TypeError):
+                continue
+        return pages
+
+    @staticmethod
+    def format_research_material(query, pages, results=None):
+        """Build source-grounded context; URLs are metadata, not answer text."""
+        blocks = [f"Вопрос пользователя: {query}"]
+        for index, page in enumerate(pages or [], 1):
+            blocks.append(
+                f"МАТЕРИАЛ {index}: {page['title']}\\n"
+                f"Адрес для внутренней проверки источника: {page['url']}\\n"
+                f"СОДЕРЖАНИЕ: {page['text']}"
+            )
+        if not pages:
+            blocks.append("Полные страницы прочитать не удалось. Есть только поисковые выдержки:")
+            for item in list(results or [])[:5]:
+                blocks.append(
+                    f"{item.get('title', '')}: {item.get('snippet', '')}"
+                )
+        return "\\n\\n".join(blocks)
 
     @staticmethod
     def format_web_answer(query, results):
