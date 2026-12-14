@@ -45,7 +45,7 @@ def evaluate(model, data, batch_size, context, device, batches=8):
 
 def train(data_path, output_path, steps=1000, learning_rate=3e-4, device="auto",
           resume=False, save_every=250, validation_fraction=0.05, seed=42,
-          patience=12):
+          patience=12, target_100k=False):
     if torch is None:
         raise SystemExit("Для обучения установи PyTorch: https://pytorch.org/get-started/locally/")
     if not 1 <= int(steps) <= 1_000_000:
@@ -71,7 +71,8 @@ def train(data_path, output_path, steps=1000, learning_rate=3e-4, device="auto",
         raise ValueError("Корпус слишком мал. Добавь хотя бы несколько тысяч символов качественного текста.")
     ids = ByteTokenizer().encode(raw, add_bos=True, add_eos=True)
     profile = get_memory_profile()
-    config = TransformerConfig.from_memory_profile(profile)
+    config = (TransformerConfig(width=32, layers=7, heads=4, context=128)
+              if target_100k else TransformerConfig.from_memory_profile(profile))
     split = max(config.context + 2, int(len(ids) * (1 - validation_fraction)))
     split = min(split, len(ids) - config.context - 2)
     train_data = torch.tensor(ids[:split], dtype=torch.long)
@@ -171,12 +172,14 @@ def main():
     parser.add_argument("--seed", type=int, default=42, help="seed для воспроизводимого старта обучения")
     parser.add_argument("--patience", type=int, default=12,
                         help="остановка после N проверок без улучшения; 0 отключает")
+    parser.add_argument("--target-100k", action="store_true",
+                        help="фиксированная конфигурация DimaCore примерно на 100 672 параметра")
     args = parser.parse_args()
     if args.save_every < 0:
         parser.error("--save-every не может быть отрицательным")
     config = train(args.data, args.output, args.steps, args.learning_rate, args.device,
                    args.resume, args.save_every, args.validation_fraction, args.seed,
-                   args.patience)
+                   args.patience, args.target_100k)
     print("Конфигурация DimaCore:", config.to_dict())
 
 
