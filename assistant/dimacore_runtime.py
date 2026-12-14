@@ -1,4 +1,4 @@
-"""Runtime adapter for a trained DimaCore Transformer checkpoint."""
+"""Runtime adapter for the dedicated DimaCore Code checkpoint."""
 from __future__ import annotations
 from pathlib import Path
 from assistant.dimacore_transformer import ByteTokenizer, load_checkpoint, torch
@@ -7,7 +7,7 @@ class DimaCoreRuntime:
     """Runs only a trained checkpoint; random weights are never treated as useful."""
     def __init__(self, root: Path):
         self.root = Path(root)
-        self.checkpoint = self.root / "brain" / "dimacore_transformer.pt"
+        self.checkpoint = self.root / "brain" / "dimacore_code.pt"
         self._model = None
         self._tokenizer = ByteTokenizer()
 
