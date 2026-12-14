@@ -43,7 +43,12 @@ class NativeIllustrator:
             scene = '<path d="M0 510 L210 180 390 510 590 130 850 510 960 300 1100 540 H0Z" fill="#607d8b"/><path d="M210 180 l-55 90 60 -28 48 35z M590 130 l-65 95 67 -30 58 36z" fill="#f4f7f8"/>'
         elif any(x in p for x in ("город", "city", "дом", "house")):
             scene = "".join(f'<rect x="{x}" y="{420-h}" width="105" height="{h}" rx="5" fill="{c}"/>' for x,h,c in [(40,180,"#52677d"),(165,260,"#40566f"),(300,210,"#617b91"),(440,310,"#354a5f"),(600,220,"#536b83"),(755,275,"#40566f")])
-            scene += "".join(f'<g fill="#ffe6a7">{''.join(f'<rect x="{x+14+j*24}" y="{420-h+25+k*34}" width="11" height="15" rx="2"/>' for j in range(3) for k in range(max(1,h//90)))}</g>' for x,h in [(40,180),(165,260),(300,210),(440,310),(600,220),(755,275)])
+            windows = []
+            for x, h in [(40, 180), (165, 260), (300, 210), (440, 310), (600, 220), (755, 275)]:
+                for j in range(3):
+                    for k in range(max(1, h // 90)):
+                        windows.append(f'<rect x="{x+14+j*24}" y="{420-h+25+k*34}" width="11" height="15" rx="2"/>')
+            scene += '<g fill="#ffe6a7">' + ''.join(windows) + '</g>'
         elif any(x in p for x in ("море", "океан", "sea", "ocean")):
             scene = '<circle cx="760" cy="180" r="75" fill="#ffe29a"/><path d="M0 390 Q180 340 360 390 T720 390 T1080 390 V760 H0Z" fill="#168aad"/><path d="M0 500 Q180 450 360 500 T720 500 T1080 500" fill="none" stroke="#bde0fe" stroke-width="16"/>'
         elif any(x in p for x in ("кот", "кошка", "cat")):
