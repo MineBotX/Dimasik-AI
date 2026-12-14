@@ -1048,7 +1048,7 @@ class DimasikApp:
             self.root.after(15000, self.check_reminders)
 
     def image_action(self):
-        if not IMAGE_GENERATOR.model_installed:
+        if not DIMA_PICTURES.neural_model_installed:
             self.download_image_model()
             return
         prompt = simpledialog.askstring(
@@ -1062,8 +1062,8 @@ class DimasikApp:
             self.send_text()
 
     def download_image_model(self):
-        if IMAGE_GENERATOR.model_installed:
-            messagebox.showinfo("Модель изображений", "Модель Stable Diffusion уже установлена.")
+        if DIMA_PICTURES.neural_model_installed:
+            messagebox.showinfo("Модель изображений", "Нейросетевой движок DimaCore Pictures (Stable Diffusion) уже установлен.")
             return
         if not messagebox.askyesno(
             "Скачать локальную модель изображений",
@@ -1085,7 +1085,7 @@ class DimasikApp:
             self.root.after(0, lambda value=label: self.image_btn.configure(text=value))
 
         try:
-            IMAGE_GENERATOR.download_model(progress=progress)
+            DIMA_PICTURES.download_model(progress=progress)
         except Exception as exc:
             error = str(exc)
 
