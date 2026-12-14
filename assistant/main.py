@@ -1375,6 +1375,7 @@ class DimasikApp:
                 speak(answer)
             elif self.chat_model.get().startswith("DimaCore"):
                 self.set_status("Загружаю DimaCore 100K…", self.ACCENT)
+                history.append({"role": "user", "content": text})
                 answer = self.dimacore_chat.generate(text, conversation=list(history)[:-1])
                 history.append({"role": "assistant", "content": answer})
                 self.post_message(ASSISTANT_NAME, answer)
