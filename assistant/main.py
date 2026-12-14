@@ -34,7 +34,6 @@ from code_writer import is_code_request
 from local_coder import LocalCoder
 import api_server as task_api_server
 from dialogue import conversational_reply
-from gemini_search import GeminiWebSearch
 from personality import build_personality
 from modern_widgets import RoundedButton, RoundedPanel
 from image_generator import LocalImageGenerator, is_image_request
@@ -61,7 +60,6 @@ DEFAULTS = {
     "roast_mode_enabled": False,
     "roast_mode_level": "medium",
     "search_url": "https://www.google.com/search?q={query}",
-    "gemini_api_key": "",
     "websites": {
         "youtube": "https://www.youtube.com",
         "ютуб": "https://www.youtube.com",
@@ -111,7 +109,6 @@ CONFIG = load_config()
 ASSISTANT_NAME = str(CONFIG.get("assistant_name", "Димасик"))
 BRAIN = DimasikBrain()
 KNOWLEDGE = LocalKnowledge(ROOT / "brain" / "knowledge.sqlite3")
-GEMINI_SEARCH = GeminiWebSearch(os.environ.get("GEMINI_API_KEY") or CONFIG.get("gemini_api_key", ""))
 CODE_WRITER = LocalCoder(ROOT)
 IMAGE_GENERATOR = LocalImageGenerator(ROOT)
 PRODUCTIVITY = ProductivityStore(ROOT / "brain" / "productivity.sqlite3")
@@ -323,17 +320,9 @@ def ask_local_ai(prompt):
     explicit = next((prefix for prefix in explicit_prefixes if lowered.startswith(prefix)), None)
     query = normalized[len(explicit):].strip() if explicit else normalized
 
-    # Для явного интернет-поиска и фактических вопросов сначала используем
-    # Gemini с Google Search grounding, если пользователь настроил API-ключ.
-    # При отсутствии ключа/квоты остаётся прежний бесплатный HTML-поиск.
+    # Для явного интернет-поиска и фактических вопросов используем
+    # встроенный бесплатный поиск DuckDuckGo/Bing.
     if explicit or _looks_like_question(query):
-        gemini_result = GEMINI_SEARCH.search(query) if GEMINI_SEARCH.enabled else None
-        if gemini_result and gemini_result.get("online"):
-            answer = gemini_result["answer"]
-            KNOWLEDGE.remember(prompt, answer, source="gemini-web")
-            history.append({"role": "assistant", "content": answer})
-            return answer
-
         result = KNOWLEDGE.search_web(query, limit=5)
         if result.get("online"):
             source_text = KNOWLEDGE.format_web_answer(query, result["results"])
