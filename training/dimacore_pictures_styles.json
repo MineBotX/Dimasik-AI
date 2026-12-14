@@ -1,0 +1,71 @@
+{
+  "model": "DimaCore Pictures",
+  "training_method": "SD 1.5 LoRA fine-tuning",
+  "styles": [
+    {
+      "id": "photorealism",
+      "label": "realistic images",
+      "caption_tags": [
+        "photorealistic",
+        "realistic lighting",
+        "natural textures",
+        "detailed photography"
+      ]
+    },
+    {
+      "id": "anime",
+      "label": "anime",
+      "caption_tags": [
+        "anime illustration",
+        "clean lineart",
+        "cel shading",
+        "expressive character design"
+      ]
+    },
+    {
+      "id": "pixel_art",
+      "label": "pixel art",
+      "caption_tags": [
+        "pixel art",
+        "limited color palette",
+        "crisp pixel clusters",
+        "retro game art"
+      ]
+    },
+    {
+      "id": "cyberpunk",
+      "label": "cyberpunk",
+      "caption_tags": [
+        "cyberpunk",
+        "futuristic city",
+        "neon signage",
+        "high-tech low-life atmosphere"
+      ]
+    },
+    {
+      "id": "synthwave",
+      "label": "synthwave",
+      "caption_tags": [
+        "synthwave",
+        "retro-futuristic 1980s aesthetic",
+        "neon gradients",
+        "sunset grid",
+        "magenta and cyan lighting"
+      ]
+    }
+  ],
+  "balancing": {
+    "recommended_initial_images_per_style": 200,
+    "minimum_pilot_images_per_style": 30,
+    "sampling": "Balance styles approximately equally; avoid allowing the largest category to dominate.",
+    "captions": "Every caption should describe the actual image and include the correct style tag. Do not apply style tags to images that do not match."
+  },
+  "validation_prompts": [
+    "photorealistic portrait of an elderly fisherman in soft natural window light",
+    "anime illustration of a young astronaut exploring a quiet moon base",
+    "pixel art scene of a small village at night, 16-bit game aesthetic",
+    "cyberpunk street market in a rainy futuristic city, glowing signs",
+    "synthwave sports car driving toward a neon sunset on a retro grid road"
+  ],
+  "note": "Use only images with clear permission for model training. This file defines the training taxonomy; it is not a trained model or dataset."
+}
