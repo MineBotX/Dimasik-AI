@@ -37,6 +37,7 @@ from dialogue import conversational_reply
 from personality import build_personality
 from modern_widgets import RoundedButton, RoundedPanel
 from image_generator import LocalImageGenerator, is_image_request
+from native_illustrator import NativeIllustrator
 from productivity import ProductivityStore
 from file_reader import read_document, SUPPORTED_EXTENSIONS
 from agent_mode import AgentEngine
@@ -111,6 +112,7 @@ BRAIN = DimasikBrain()
 KNOWLEDGE = LocalKnowledge(ROOT / "brain" / "knowledge.sqlite3")
 CODE_WRITER = LocalCoder(ROOT)
 IMAGE_GENERATOR = LocalImageGenerator(ROOT)
+NATIVE_ILLUSTRATOR = NativeIllustrator(ROOT)
 PRODUCTIVITY = ProductivityStore(ROOT / "brain" / "productivity.sqlite3")
 WAKE_WORDS = tuple(CONFIG["wake_words"])
 tts = pyttsx3.init()
@@ -286,11 +288,17 @@ def ask_local_ai(prompt):
         try:
             if UI_APP is not None:
                 UI_APP.set_status("Создаю изображение локально…", "#82aaff")
-            image_path = IMAGE_GENERATOR.generate(normalized)
-            answer = "Готово! Я создал изображение и сохранил его сюда:\n" + str(image_path)
+            if IMAGE_GENERATOR.model_installed:
+                image_path = IMAGE_GENERATOR.generate(normalized)
+                image_mode = "Stable Diffusion"
+            else:
+                image_path = NATIVE_ILLUSTRATOR.generate(normalized)
+                image_mode = "встроенный векторный генератор DimaCore Vision"
+            answer = "Готово! Создано (" + image_mode + "):\n" + str(image_path)
             if UI_APP is not None:
                 UI_APP.set_status("Изображение готово", "#65dfb5")
-                UI_APP.post_image_preview(str(image_path))
+                if image_path.suffix.lower() == ".png":
+                    UI_APP.post_image_preview(str(image_path))
         except Exception as exc:
             answer = "Не получилось создать изображение: " + str(exc)
             if UI_APP is not None:
