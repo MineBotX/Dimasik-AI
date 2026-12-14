@@ -40,3 +40,23 @@
 ```bash
 python train_dimacore_transformer.py --data training_data.txt --steps 3000 --patience 12
 ```
+
+
+## Проверка качества Transformer
+
+Добавлен диагностический скрипт `evaluate_dimacore.py`. Он загружает обученный
+checkpoint, рассчитывает byte-level cross-entropy/perplexity на отдельном
+тестовом тексте и генерирует ответы на переданные запросы:
+
+```bash
+python evaluate_dimacore.py --checkpoint brain/dimacore_transformer.best.pt --corpus evaluation_text.txt --prompt "Объясни, что такое рекурсия"
+```
+
+Для нескольких запросов повтори `--prompt`. Отчёт можно сохранить через
+`--output evaluation/report.json`.
+
+Тестовый корпус должен быть отделён от обучающего. Byte-level perplexity
+нельзя напрямую сравнивать с метриками BPE-моделей, включая DeepSeek и Qwen.
+Скрипт даёт воспроизводимую локальную диагностику одного checkpoint, но сам
+по себе не подтверждает диалоговое качество и не заменяет ручную проверку
+фактов, кода, следования инструкциям и устойчивости к ошибочным запросам.
