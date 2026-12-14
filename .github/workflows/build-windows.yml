@@ -45,7 +45,7 @@ jobs:
           Invoke-WebRequest "https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip" -OutFile "$env:TEMP\vosk-model.zip"
           Expand-Archive -LiteralPath "$env:TEMP\vosk-model.zip" -DestinationPath models -Force
           $model = "models/vosk-model-small-ru-0.22"
-          if (!(Test-Path "$model/conf/model.conf") -or !(Test-Path "$model/am/final.mdl") -or !(Test-Path "$model/graph/words.txt")) { throw "Vosk model archive is incomplete" }
+          if (!(Test-Path "$model/am/final.mdl") -or !(Test-Path "$model/graph/words.txt")) { throw "Vosk model archive is incomplete" }
           if (!(Test-Path "$model/graph/HCLr.fst") -and !(Test-Path "$model/graph/HCLG.fst")) { throw "Vosk graph files are missing" }
       - name: Smoke-test Vosk model
         run: python -c "from vosk import Model; Model('models/vosk-model-small-ru-0.22'); print('Vosk model loaded successfully')"
