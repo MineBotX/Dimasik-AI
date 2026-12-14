@@ -42,6 +42,7 @@ from dimacore_pictures import DimaCorePictures
 from productivity import ProductivityStore
 from file_reader import read_document, SUPPORTED_EXTENSIONS
 from agent_mode import AgentEngine
+from dimacore_chat import DimaCoreChatRuntime
 
 ROOT = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config.json"
@@ -592,6 +593,8 @@ class DimasikApp:
         self.api_http_server = None
         self.api_thread = None
         self.agent_enabled = False
+        self.chat_model = tk.StringVar(value="Granite 4.2 3B")
+        self.dimacore_chat = DimaCoreChatRuntime(ROOT)
         self.agent_engine = AgentEngine(ROOT, self._agent_plan)
         task_api_server._coder = CODE_WRITER
         self._build()
@@ -774,6 +777,12 @@ class DimasikApp:
         composer.pack(fill="x", pady=(12, 0))
         compose_row = tk.Frame(composer.content, bg=self.PANEL)
         compose_row.pack(fill="x")
+        self.model_selector = ttk.Combobox(
+            compose_row, textvariable=self.chat_model, state="readonly",
+            values=("Granite 4.2 3B", "DimaCore Transformer · 100K"),
+            width=27, font=("Segoe UI", 9),
+        )
+        self.model_selector.pack(side="left", padx=(2, 8), ipady=5)
         self.entry = tk.Entry(
             compose_row, bg=self.PANEL2, fg=self.TEXT,
             insertbackground=self.TEXT, relief="flat", bd=0,
@@ -1364,6 +1373,12 @@ class DimasikApp:
                     for step in result.steps:
                         answer += "\n" + str(step["step"]) + ". " + step["tool"] + ": " + step["result"][:500]
                 speak(answer)
+            elif self.chat_model.get().startswith("DimaCore"):
+                self.set_status("Загружаю DimaCore 100K…", self.ACCENT)
+                answer = self.dimacore_chat.generate(text, conversation=list(history)[:-1])
+                history.append({"role": "assistant", "content": answer})
+                self.post_message(ASSISTANT_NAME, answer)
+                self.set_status("DimaCore 100K", self.GREEN)
             else:
                 execute_command(text)
         except Exception as exc:
