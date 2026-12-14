@@ -44,7 +44,8 @@ def evaluate(model, data, batch_size, context, device, batches=8):
 
 
 def train(data_path, output_path, steps=1000, learning_rate=3e-4, device="auto",
-          resume=False, save_every=250, validation_fraction=0.05, seed=42):
+          resume=False, save_every=250, validation_fraction=0.05, seed=42,
+          patience=12):
     if torch is None:
         raise SystemExit("Для обучения установи PyTorch: https://pytorch.org/get-started/locally/")
     if not 1 <= int(steps) <= 1_000_000:
@@ -55,6 +56,8 @@ def train(data_path, output_path, steps=1000, learning_rate=3e-4, device="auto",
         raise ValueError("validation_fraction должен быть в диапазоне (0, 0.5)")
     if not 0 <= int(seed) <= 2**32 - 1:
         raise ValueError("seed должен быть в диапазоне 0..4294967295")
+    if int(patience) < 0:
+        raise ValueError("patience не может быть отрицательным; 0 отключает early stopping")
     torch.manual_seed(int(seed))
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(int(seed))
@@ -99,6 +102,9 @@ def train(data_path, output_path, steps=1000, learning_rate=3e-4, device="auto",
     use_amp = target_device.type == "cuda"
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     model.train()
+    best_val_loss = float("inf")
+    stale_validations = 0
+    best_target = target.with_name(target.stem + ".best" + target.suffix)
     for step in range(start_step + 1, start_step + int(steps) + 1):
         # Warm-up followed by cosine decay; learning rate never reaches zero.
         warmup = min(1.0, step / max(10, int(steps * 0.03)))
@@ -123,14 +129,32 @@ def train(data_path, output_path, steps=1000, learning_rate=3e-4, device="auto",
         scaler.step(optimizer)
         scaler.update()
 
-        if step == start_step + 1 or step % 50 == 0 or step == start_step + steps:
+        should_validate = step == start_step + 1 or step % 50 == 0 or step == start_step + steps
+        if should_validate:
             val_loss = evaluate(model, val_data, batch_size, config.context, target_device)
             print(f"step {step} · train {running / accumulation:.4f} · val {val_loss:.4f} "
                   f"· lr {lr:.2e} · {target_device} · RAM {profile.tier}")
+            if not math.isfinite(val_loss):
+                raise FloatingPointError("Validation loss стал NaN или бесконечным.")
+            if val_loss < best_val_loss - 1e-5:
+                best_val_loss = val_loss
+                stale_validations = 0
+                save_checkpoint(
+                    best_target, model, optimizer, step,
+                    metadata={"best_validation_loss": best_val_loss,
+                              "train_tokens": len(train_data), "val_tokens": len(val_data),
+                              "device": str(target_device), "ram_profile": profile.tier},
+                )
+            else:
+                stale_validations += 1
         if save_every > 0 and (step % save_every == 0 or step == start_step + steps):
             save_checkpoint(target, model, optimizer, step,
                             metadata={"train_tokens": len(train_data), "val_tokens": len(val_data),
-                                      "device": str(target_device), "ram_profile": profile.tier})
+                                      "device": str(target_device), "ram_profile": profile.tier,
+                                      "best_validation_loss": best_val_loss})
+        if patience and should_validate and stale_validations >= int(patience):
+            print(f"Early stopping: validation loss не улучшался {patience} проверок подряд.")
+            break
     return config
 
 
@@ -145,11 +169,14 @@ def main():
     parser.add_argument("--save-every", type=int, default=250)
     parser.add_argument("--validation-fraction", type=float, default=0.05)
     parser.add_argument("--seed", type=int, default=42, help="seed для воспроизводимого старта обучения")
+    parser.add_argument("--patience", type=int, default=12,
+                        help="остановка после N проверок без улучшения; 0 отключает")
     args = parser.parse_args()
     if args.save_every < 0:
         parser.error("--save-every не может быть отрицательным")
     config = train(args.data, args.output, args.steps, args.learning_rate, args.device,
-                   args.resume, args.save_every, args.validation_fraction, args.seed)
+                   args.resume, args.save_every, args.validation_fraction, args.seed,
+                   args.patience)
     print("Конфигурация DimaCore:", config.to_dict())
 
 
