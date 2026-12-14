@@ -21,13 +21,20 @@ def _batch(data, batch_size, context, device):
 
 @torch.no_grad() if torch is not None else (lambda fn: fn)
 def evaluate(model, data, batch_size, context, device, batches=8):
+    """Deterministic validation over evenly spaced windows (no random re-sampling)."""
     if torch is None:
         raise ImportError("PyTorch is not installed")
+    if len(data) <= context:
+        raise ValueError("Validation data is shorter than the model context.")
     was_training = model.training
     model.eval()
     losses = []
-    for _ in range(batches):
-        x, y = _batch(data, batch_size, context, device)
+    max_start = len(data) - context - 1
+    count = max(1, min(int(batches), max_start + 1))
+    starts = torch.linspace(0, max_start, steps=count).round().long().tolist()
+    for start in starts:
+        x = data[start:start + context].unsqueeze(0).to(device)
+        y = data[start + 1:start + context + 1].unsqueeze(0).to(device)
         logits = model(x)
         losses.append(float(torch.nn.functional.cross_entropy(
             logits.reshape(-1, model.config.vocab_size), y.reshape(-1)
