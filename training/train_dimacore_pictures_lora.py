@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import random
 from pathlib import Path
 
@@ -26,6 +25,8 @@ from torchvision import transforms
 from transformers import CLIPTextModel, CLIPTokenizer
 from diffusers import AutoencoderKL, DDPMScheduler, StableDiffusionPipeline, UNet2DConditionModel
 from peft import LoraConfig
+from peft.utils import get_peft_model_state_dict
+from diffusers.utils.state_dict_utils import convert_state_dict_to_diffusers
 
 
 class CaptionedImages(Dataset):
@@ -108,7 +109,6 @@ def main():
     text_encoder.requires_grad_(False).eval().to(device)
     unet.to(device)
     unet.enable_gradient_checkpointing()
-    unet.enable_xformers_memory_efficient_attention() if hasattr(unet, "enable_xformers_memory_efficient_attention") else None
     trainable = [p for p in unet.parameters() if p.requires_grad]
     if not trainable:
         raise RuntimeError("LoRA adapter parameters were not created")
@@ -148,9 +148,11 @@ def main():
                 print(f"step={update}/{args.steps} loss={loss.item():.5f}", flush=True)
 
     args.output.mkdir(parents=True, exist_ok=True)
+    adapter_state = get_peft_model_state_dict(unet)
+    adapter_state = convert_state_dict_to_diffusers(adapter_state)
     StableDiffusionPipeline.save_lora_weights(
         save_directory=str(args.output),
-        unet_lora_layers={name: param.detach().cpu() for name, param in unet.state_dict().items() if "lora_" in name},
+        unet_lora_layers=adapter_state,
         safe_serialization=True,
     )
     (args.output / "training_config.json").write_text(json.dumps({
