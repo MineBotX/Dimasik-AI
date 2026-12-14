@@ -335,23 +335,38 @@ def ask_local_ai(prompt):
     if explicit or _looks_like_question(query):
         result = KNOWLEDGE.search_web(query, limit=5)
         if result.get("online"):
-            source_text = KNOWLEDGE.format_web_answer(query, result["results"])
+            pages = KNOWLEDGE.read_web_pages(result["results"], limit=3)
+            research_text = KNOWLEDGE.format_research_material(
+                query, pages, result["results"]
+            )
             if CODE_WRITER.model_installed:
                 try:
                     answer = CODE_WRITER.generate_chat(
-                        "Ответь на вопрос пользователя по найденным материалам. "
-                        "Отделяй подтверждённые сведения от предположений. Не добавляй факты, "
-                        "которых нет в выдержках. Сохрани прямые ссылки из материалов в конце. "
-                        "Если источники противоречат друг другу или данных недостаточно, скажи об этом.\n\n"
-                        + source_text,
+                        "Ты — аналитик, который изучает материалы из интернета. "
+                        "Сначала внимательно прочитай содержание всех переданных страниц, "
+                        "сопоставь факты и найди общее между независимыми источниками. "
+                        "Затем ответь непосредственно на вопрос пользователя СВОИМ выводом. "
+                        "Не перечисляй найденные сайты, не показывай URL и не заканчивай ответ "
+                        "списком ссылок. Не пересказывай поисковую выдачу вместо анализа. "
+                        "Отделяй подтверждённые факты от предположений, отмечай противоречия "
+                        "и недостаток данных. Если удалось прочитать только выдержки, прямо "
+                        "скажи, что полноценные страницы прочитать не удалось. "
+                        "Пиши по-русски, ясно и по существу.\n\n" + research_text,
                         conversation=list(history)[:-1],
                         max_tokens=1800,
                         personality=current_personality(),
                     )
                 except Exception as exc:
-                    answer = source_text + "\n\nНе удалось запустить локальное обобщение Granite: " + str(exc)
+                    answer = (
+                        "Поиск сработал, но не удалось сформировать вывод локальной моделью: "
+                        + str(exc)
+                    )
             else:
-                answer = source_text
+                answer = (
+                    "Я нашёл материалы в интернете"
+                    + (f" и прочитал {len(pages)} страниц" if pages else ", но полные страницы прочитать не удалось")
+                    + ". Для анализа и итогового вывода нужна установленная локальная языковая модель Granite."
+                )
             KNOWLEDGE.remember(prompt, answer, source="web")
         else:
             if CODE_WRITER.model_installed:
