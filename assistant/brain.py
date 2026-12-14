@@ -382,8 +382,10 @@ def train(data_path=None, epochs=60, embedding_size=32, hidden_size=64,
         train_sentences, val_sentences = sentences, []
 
     min_token_frequency = max(1, min(20, int(min_token_frequency)))
+    # Build the vocabulary from training data only: validation words must not
+    # leak into the model's dictionary or make evaluation look artificially better.
     token_counts = {}
-    for sentence in sentences:
+    for sentence in train_sentences:
         for token in sentence:
             token_counts[token] = token_counts.get(token, 0) + 1
     frequent_tokens = {
