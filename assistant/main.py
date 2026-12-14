@@ -392,12 +392,11 @@ def ask_local_ai(prompt):
                     except (KeyError, ValueError):
                         browser_url = "https://www.google.com/search?q=" + quote_plus(query)
                     answer = (
-                        "Не удалось получить результаты из поисковых систем. "
-                        "Проверь интернет-соединение или открой поиск вручную:\n"
-                        + browser_url
+                        "Не удалось получить результаты из интернета. "
+                        "Проверь подключение и попробуй повторить запрос."
                     )
                     if detail:
-                        answer += "\nПодробности: " + detail
+                        answer += "\nПричина: " + detail
         history.append({"role": "assistant", "content": answer})
         return answer
 
