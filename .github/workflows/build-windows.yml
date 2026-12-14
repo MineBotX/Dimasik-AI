@@ -12,10 +12,6 @@ on:
       - "requirements.txt"
       - "requirements-build.txt"
       - "update.ps1"
-      - "install-runtime.ps1"
-      - "Install-Dimasik.bat"
-      - "Install-Vosk-Model.bat"
-      - "install-vosk-model.ps1"
       - "setup.ps1"
       - "installer.iss"
       - ".github/workflows/build-windows.yml"
@@ -110,11 +106,6 @@ jobs:
           Copy-Item tools/llama dist/Dimasik/tools/llama -Recurse -Force
           Copy-Item tools/stable-diffusion dist/Dimasik/tools/stable-diffusion -Recurse -Force
           Copy-Item dist/Dimasik (Join-Path $package "Dimasik") -Recurse -Force
-          Copy-Item install-runtime.ps1 $package
-          Copy-Item Install-Dimasik.bat $package
-          Copy-Item install-vosk-model.ps1 $package
-          Copy-Item Install-Vosk-Model.bat $package
-          Compress-Archive -Path "$package/*" -DestinationPath Dimasik-Windows-GUI-x64.zip -Force
       - name: Build single-file Windows installer
         shell: pwsh
         run: |
@@ -129,9 +120,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Dimasik-Windows-Installer-x64
-          path: |
-            dist-installer/Dimasik-Setup-x64.exe
-            Dimasik-Windows-GUI-x64.zip
+          path: dist-installer/Dimasik-Setup-x64.exe
           if-no-files-found: error
           retention-days: 14
       - name: Publish rolling update release
@@ -141,9 +130,7 @@ jobs:
           name: Dimasik ${{ github.sha }}
           body: "Build: ${{ github.sha }}
 
-Recommended: download and run Dimasik-Setup-x64.exe. It installs the complete packaged application, Russian voice model and local runtimes. ZIP is also available for manual installation. Granite model weights are downloaded separately when selected in the app."
-          files: |
-            dist-installer/Dimasik-Setup-x64.exe
-            Dimasik-Windows-GUI-x64.zip
+Download and run Dimasik-Setup-x64.exe. This is the single Windows installer and includes the application, Russian voice model and local runtimes. Granite model weights are downloaded separately when selected in the app."
+          files: dist-installer/Dimasik-Setup-x64.exe
           overwrite_files: true
           make_latest: true
