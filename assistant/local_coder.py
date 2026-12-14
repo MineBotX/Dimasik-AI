@@ -16,6 +16,8 @@ from pathlib import Path
 
 import requests
 
+from assistant.dimacore_runtime import DimaCoreRuntime
+
 MODEL_NAME = "Granite 4.2 3B Q4_K_M"
 MODEL_MIN_SIZE = 2_000_000_000
 MODEL_MAX_SIZE = 2_600_000_000
@@ -36,6 +38,7 @@ class LocalCoder:
         self._port = None
         self._lock = threading.Lock()
         self._log_handle = None
+        self.dimacore = DimaCoreRuntime(self.root)
 
     @property
     def model_installed(self) -> bool:
@@ -234,9 +237,12 @@ class LocalCoder:
         return messages
 
     def generate(self, prompt: str, conversation=None, max_tokens: int = 3072) -> str:
-        """Generate original code using the local Granite model."""
+        """Prefer trained DimaCore; keep Granite as a temporary fallback."""
         if not str(prompt or "").strip():
             return "Опиши, какую программу или функцию нужно написать."
+
+        if self.dimacore.available:
+            return self.dimacore.generate_code(prompt, conversation, max_tokens)
 
         with self._lock:
             try:
