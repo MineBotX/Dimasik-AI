@@ -49,6 +49,8 @@ class WindowsUpdateContractTests(unittest.TestCase):
         workflow = (ROOT / ".github" / "workflows" / "build-windows.yml").read_text(encoding="utf-8")
         self.assertIn("git ls-remote origin refs/heads/main", workflow)
         self.assertIn("steps.release_guard.outputs.publish == 'true'", workflow)
+        self.assertIn("cancel-in-progress: true", workflow)
+        self.assertIn("github.event.pull_request.number || github.ref", workflow)
 
     def test_setup_does_not_train_model_as_an_installation_side_effect(self):
         setup = (ROOT / "setup.ps1").read_text(encoding="utf-8")
