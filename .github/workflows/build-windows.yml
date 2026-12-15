@@ -13,7 +13,6 @@ on:
       - "requirements-build.txt"
       - "update.ps1"
       - "setup.ps1"
-      - "installer.iss"
       - ".github/workflows/build-windows.yml"
 
 permissions:
@@ -79,34 +78,27 @@ jobs:
       - name: Build GUI executable
         run: |
           pyinstaller --noconfirm --clean --onedir --windowed --name Dimasik --collect-all pyttsx3 --collect-all keyring --hidden-import keyring.backends.Windows --collect-all comtypes --collect-all win32com assistant/main.py
-      - name: Prepare installer package
+      - name: Prepare portable application folder
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $package = "package"
-          New-Item -ItemType Directory -Force $package | Out-Null
           Set-Content dist/Dimasik/VERSION $env:GITHUB_SHA -Encoding ascii
           Copy-Item update.ps1 dist/Dimasik/update.ps1
           Copy-Item brain dist/Dimasik/brain -Recurse -Force
           New-Item -ItemType Directory -Force dist/Dimasik/tools | Out-Null
           Copy-Item tools/llama dist/Dimasik/tools/llama -Recurse -Force
           Copy-Item tools/stable-diffusion dist/Dimasik/tools/stable-diffusion -Recurse -Force
-          Copy-Item dist/Dimasik (Join-Path $package "Dimasik") -Recurse -Force
-      - name: Build single-file Windows installer
+      - name: Create portable ZIP archive
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          choco install innosetup --yes --no-progress
-          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (!(Test-Path $compiler)) { throw "Inno Setup compiler was not installed." }
-          & $compiler installer.iss
-          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
-          if (!(Test-Path "dist-installer/Dimasik-Setup-x64.exe")) { throw "Single-file installer was not created." }
-      - name: Upload build artifact
+          Compress-Archive -Path "dist/Dimasik/*" -DestinationPath "dist/Dimasik-Windows-Portable-x64.zip" -CompressionLevel Optimal
+          if (!(Test-Path "dist/Dimasik-Windows-Portable-x64.zip")) { throw "Portable ZIP archive was not created." }
+      - name: Upload portable build
         uses: actions/upload-artifact@v4
         with:
-          name: Dimasik-Windows-Installer-x64
-          path: dist-installer/Dimasik-Setup-x64.exe
+          name: Dimasik-Windows-Portable-x64
+          path: dist/Dimasik-Windows-Portable-x64.zip
           if-no-files-found: error
           retention-days: 14
       - name: Publish rolling update release
@@ -114,9 +106,7 @@ jobs:
         with:
           tag_name: latest
           name: Dimasik ${{ github.sha }}
-          body: "Build: ${{ github.sha }}
-
-Download and run Dimasik-Setup-x64.exe. This is the single Windows installer and includes the application and local runtimes. Granite model weights are downloaded separately when selected in the app."
-          files: dist-installer/Dimasik-Setup-x64.exe
+          body: "Build: ${{ github.sha }}\n\nDownload Dimasik-Windows-Portable-x64.zip, extract it, and run Dimasik.exe. No single-file installer is provided. Granite model weights are downloaded separately when selected in the app."
+          files: dist/Dimasik-Windows-Portable-x64.zip
           overwrite_files: true
           make_latest: true
