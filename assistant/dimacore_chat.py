@@ -15,7 +15,9 @@ def parameter_count(model) -> int:
 
 class DimaCoreChatRuntime:
     def __init__(self, root: Path):
-        self.checkpoint = Path(root) / "brain" / "dimacore_150k.pt"
+        self.checkpoint_dir = Path(root) / "brain"
+        self.checkpoint_dir.mkdir(parents=True, exist_ok=True)
+        self.checkpoint = self.checkpoint_dir / "dimacore_150k.pt"
         self._model = None
         self._tokenizer = ByteTokenizer()
 
