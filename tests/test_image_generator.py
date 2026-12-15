@@ -86,6 +86,15 @@ class ImageRequestTests(unittest.TestCase):
             generator = LocalImageGenerator(Path(directory))
             self.assertFalse(generator.model_installed)
 
+    def test_device_diagnostics_separate_stdout_and_stderr_with_newline(self):
+        generator = LocalImageGenerator(Path("."))
+        result = type("Result", (), {
+            "returncode": 0, "stdout": "Vulkan device", "stderr": "Driver details"
+        })()
+        with patch("assistant.image_generator.subprocess.run", return_value=result):
+            combined = generator._list_devices(Path("sd-cli.exe"))
+        self.assertEqual(combined, "Vulkan device\nDriver details")
+
 
 if __name__ == "__main__":
     unittest.main()
