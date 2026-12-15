@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import math
 from pathlib import Path
 
@@ -67,6 +68,7 @@ def train(data_path, output_path, steps=1000, learning_rate=3e-4, device="auto",
         raise RuntimeError("Запрошен CUDA, но PyTorch не обнаружил совместимую видеокарту")
 
     raw = Path(data_path).read_text(encoding="utf-8")
+    data_sha256 = hashlib.sha256(raw.encode("utf-8")).hexdigest()
     if len(raw.strip()) < 1000:
         raise ValueError("Корпус слишком мал. Добавь хотя бы несколько тысяч символов качественного текста.")
     ids = ByteTokenizer().encode(raw, add_bos=True, add_eos=True)
@@ -91,6 +93,7 @@ def train(data_path, output_path, steps=1000, learning_rate=3e-4, device="auto",
     batch_size = max(1, min(int(profile.batch_size), 8))
     accumulation = max(1, int(profile.gradient_accumulation))
     start_step = 0
+    best_val_loss = float("inf")
     if resume:
         if not target.is_file():
             raise FileNotFoundError(f"Чекпойнт для продолжения не найден: {target}")
@@ -99,6 +102,15 @@ def train(data_path, output_path, steps=1000, learning_rate=3e-4, device="auto",
             raise ValueError("Профиль памяти изменился: конфигурация чекпойнта не совпадает. Запусти без --resume.")
         model = model.to(target_device)
         optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=0.1, betas=(0.9, 0.95))
+        previous_metadata = payload.get("metadata", {})
+        if isinstance(previous_metadata, dict):
+            previous_hash = previous_metadata.get("data_sha256")
+            if previous_hash and previous_hash != data_sha256:
+                raise ValueError("Корпус изменился после предыдущего запуска. Продолжение с --resume отменено, чтобы не смешивать разные данные.")
+            if best_target.is_file():
+                saved_best = previous_metadata.get("best_validation_loss")
+                if saved_best is not None and math.isfinite(float(saved_best)):
+                    best_val_loss = float(saved_best)
         if "optimizer" in payload:
             optimizer.load_state_dict(payload["optimizer"])
         start_step = int(payload.get("step", 0))
@@ -109,7 +121,6 @@ def train(data_path, output_path, steps=1000, learning_rate=3e-4, device="auto",
     use_amp = target_device.type == "cuda"
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     model.train()
-    best_val_loss = float("inf")
     stale_validations = 0
     best_target = target.with_name(target.stem + ".best" + target.suffix)
     for step in range(start_step + 1, start_step + int(steps) + 1):
@@ -150,7 +161,8 @@ def train(data_path, output_path, steps=1000, learning_rate=3e-4, device="auto",
                     best_target, model, optimizer, step,
                     metadata={"best_validation_loss": best_val_loss,
                               "train_tokens": len(train_data), "val_tokens": len(val_data),
-                              "device": str(target_device), "ram_profile": profile.tier},
+                              "device": str(target_device), "ram_profile": profile.tier,
+                              "data_sha256": data_sha256},
                 )
             else:
                 stale_validations += 1
@@ -158,6 +170,7 @@ def train(data_path, output_path, steps=1000, learning_rate=3e-4, device="auto",
             save_checkpoint(target, model, optimizer, step,
                             metadata={"train_tokens": len(train_data), "val_tokens": len(val_data),
                                       "device": str(target_device), "ram_profile": profile.tier,
+                                      "data_sha256": data_sha256,
                                       "best_validation_loss": best_val_loss})
         if patience and should_validate and stale_validations >= int(patience):
             print(f"Early stopping: validation loss не улучшался {patience} проверок подряд.")
