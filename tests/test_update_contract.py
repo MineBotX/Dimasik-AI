@@ -43,7 +43,7 @@ class WindowsUpdateContractTests(unittest.TestCase):
         self.assertIn("[string]$LocalVersion", updater)
         self.assertIn("$packageVersion -ine $ExpectedVersion", updater)
         self.assertIn("$installedVersion -ine $LocalVersion", updater)
-        self.assertLess(updater.index("$packageVersion -ine $ExpectedVersion"), updater.index("robocopy $source"))
+        self.assertLess(updater.index("$packageVersion -ine $ExpectedVersion"), updater.index("\\n robocopy $source"))
 
     def test_stale_main_build_cannot_overwrite_rolling_release(self):
         workflow = (ROOT / ".github" / "workflows" / "build-windows.yml").read_text(encoding="utf-8")
