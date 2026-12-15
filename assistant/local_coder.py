@@ -16,7 +16,10 @@ from pathlib import Path
 
 import requests
 
-from dimacore_runtime import DimaCoreRuntime
+try:
+    from .dimacore_runtime import DimaCoreRuntime
+except ImportError:  # Direct execution / PyInstaller script-directory mode
+    from dimacore_runtime import DimaCoreRuntime
 
 MODEL_NAME = "Granite 4.2 3B Q4_K_M"
 MODEL_MIN_SIZE = 2_000_000_000
