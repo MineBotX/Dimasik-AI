@@ -717,7 +717,7 @@ class DimasikApp:
         compose_row.pack(fill="x")
         self.model_selector = ttk.Combobox(
             compose_row, textvariable=self.chat_model, state="readonly",
-            values=("Granite 4.2 3B", "DimaCore Transformer · 200K"),
+            values=("Granite 4.2 3B", "DimaCore Transformer · 150K"),
             width=27, font=("Segoe UI", 9),
         )
         self.model_selector.pack(side="left", padx=(2, 8), ipady=5)
@@ -1275,12 +1275,12 @@ class DimasikApp:
                         answer += "\n" + str(step["step"]) + ". " + step["tool"] + ": " + step["result"][:500]
                 speak(answer)
             elif self.chat_model.get().startswith("DimaCore"):
-                self.set_status("Загружаю DimaCore 200K…", self.ACCENT)
+                self.set_status("Загружаю DimaCore 150K…", self.ACCENT)
                 history.append({"role": "user", "content": text})
                 answer = self.dimacore_chat.generate(text, conversation=list(history)[:-1])
                 history.append({"role": "assistant", "content": answer})
                 self.post_message(ASSISTANT_NAME, answer)
-                self.set_status("DimaCore 200K", self.GREEN)
+                self.set_status("DimaCore 150K", self.GREEN)
             else:
                 execute_command(text)
         except Exception as exc:
