@@ -44,9 +44,8 @@ if ($LASTEXITCODE -ne 0) { Fail "pip upgrade failed." }
 & $VenvPython -m pip install -r (Join-Path $Root "requirements.txt")
 if ($LASTEXITCODE -ne 0) { Fail "Python packages installation failed." }
 
-Write-Host "== Обучение собственного ядра Димасика ==" -ForegroundColor Cyan
-& $VenvPython (Join-Path $Root "train_brain.py")
-if ($LASTEXITCODE -ne 0) { Fail "Не удалось обучить собственное ядро." }
+Write-Host "== Подготовка приложения завершена ==" -ForegroundColor Cyan
+Write-Host "Обучение DimaCore не запускается автоматически. При необходимости выполни: .venv\Scripts\python.exe train_brain.py" -ForegroundColor Yellow
 
 Write-Host "== Creating desktop shortcut ==" -ForegroundColor Cyan
 $Shell = New-Object -ComObject WScript.Shell
