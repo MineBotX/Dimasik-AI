@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from assistant.image_generator import LocalImageGenerator
-from assistant.native_illustrator import NativeIllustrator
+from image_generator import LocalImageGenerator
+from native_illustrator import NativeIllustrator
 
 
 class DimaCorePictures:
