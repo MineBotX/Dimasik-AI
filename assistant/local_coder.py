@@ -344,7 +344,7 @@ class LocalCoder:
                     raise RuntimeError("Модель вернула пустой ответ.")
                 content = choices[0].get("message", {}).get("content")
                 if isinstance(content, list):
-                    content = "\\n".join(
+                    content = "\n".join(
                         item.get("text", "") for item in content if isinstance(item, dict)
                     )
                 answer = str(content or "").strip()
