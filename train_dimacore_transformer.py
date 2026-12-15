@@ -183,7 +183,7 @@ def train(data_path, output_path, steps=1000, learning_rate=3e-4, device="auto",
 def main():
     parser = argparse.ArgumentParser(description="Обучение DimaCore Transformer")
     parser.add_argument("--data", default="training_data.txt")
-    parser.add_argument("--output", default="brain/dimacore_150k.pt")
+    parser.add_argument("--output", default="brain/dimacore_transformer.pt")
     parser.add_argument("--steps", type=int, default=1000, help="число дополнительных шагов обучения")
     parser.add_argument("--learning-rate", type=float, default=3e-4)
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="auto")
