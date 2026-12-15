@@ -1,7 +1,9 @@
 param(
  [Parameter(Mandatory=$true)][string]$DownloadUrl,
  [Parameter(Mandatory=$true)][string]$TargetDir,
- [Parameter(Mandatory=$true)][int]$ProcessId
+ [Parameter(Mandatory=$true)][int]$ProcessId,
+ [Parameter(Mandatory=$true)][ValidatePattern("^[0-9a-fA-F]{40}$")][string]$ExpectedVersion,
+ [Parameter(Mandatory=$true)][ValidatePattern("^[0-9a-fA-F]{40}$")][string]$LocalVersion
 )
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
@@ -43,12 +45,32 @@ try {
 
  Expand-Archive -LiteralPath $zip -DestinationPath $expanded -Force
 
- # The release ZIP is created from dist/Dimasik/*, so its EXE is at the
- # archive root. Also support older archives that contain a nested folder.
+ # The release ZIP normally contains Dimasik.exe at its root. Also support
+ # older archives that contain a nested application folder.
  $exe=Get-ChildItem -LiteralPath $expanded -Filter 'Dimasik.exe' -File -Recurse |
       Select-Object -First 1
  if (!$exe) { throw 'Downloaded package does not contain Dimasik.exe.' }
  $source=Split-Path -Parent $exe.FullName
+
+ # Validate the package before touching the installed application.
+ $packageVersionPath=Join-Path $source 'VERSION'
+ if (!(Test-Path -LiteralPath $packageVersionPath -PathType Leaf)) {
+   throw 'Downloaded package has no VERSION file. Installation was cancelled.'
+ }
+ $packageVersion=(Get-Content -LiteralPath $packageVersionPath -Raw).Trim()
+ if ($packageVersion -notmatch '^[0-9a-fA-F]{40}$' -or $packageVersion -ine $ExpectedVersion) {
+   throw 'Downloaded package version does not match the verified release. Installation was cancelled.'
+ }
+
+ # Ensure the installed copy has not changed while the update was downloading.
+ $installedVersionPath=Join-Path $TargetDir 'VERSION'
+ if (!(Test-Path -LiteralPath $installedVersionPath -PathType Leaf)) {
+   throw 'Installed VERSION file is missing. Automatic update is unsafe; reinstall the current package manually.'
+ }
+ $installedVersion=(Get-Content -LiteralPath $installedVersionPath -Raw).Trim()
+ if ($installedVersion -ine $LocalVersion) {
+   throw 'Installed version changed during update preparation. No files were replaced; check for updates again.'
+ }
 
  New-Item -ItemType Directory -Force -Path $TargetDir | Out-Null
  # Preserve user configuration and local data; copy new files without deleting extras.

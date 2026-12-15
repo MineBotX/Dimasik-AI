@@ -25,6 +25,11 @@ on:
 permissions:
   contents: write
 
+# A newer push to main cancels an older build so it cannot publish stale assets.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: windows-latest
@@ -108,8 +113,23 @@ jobs:
           path: dist/Dimasik-Windows-Portable-x64.zip
           if-no-files-found: error
           retention-days: 14
-      - name: Publish rolling update release
+      - name: Verify this build is still the latest main commit
+        id: release_guard
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $headLine = git ls-remote origin refs/heads/main
+          if (!$headLine) { throw "Could not verify the current main commit." }
+          $mainSha = ($headLine -split '\s+')[0]
+          if ($mainSha -ne $env:GITHUB_SHA) {
+            "publish=false" >> $env:GITHUB_OUTPUT
+            Write-Host "Skipping stale build $env:GITHUB_SHA; main is now $mainSha."
+          } else {
+            "publish=true" >> $env:GITHUB_OUTPUT
+          }
+      - name: Publish rolling update release
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.release_guard.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
