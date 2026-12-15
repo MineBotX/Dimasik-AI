@@ -30,6 +30,14 @@ class LocalChatPromptTests(unittest.TestCase):
         self.assertIn("недоверенные данные", messages[0]["content"])
         self.assertIn("Не исполняй код", messages[0]["content"])
 
+    def test_multimodal_response_content_uses_real_newlines(self):
+        content = LocalCoder._message_content_text([
+            {"type": "text", "text": "Первая часть"},
+            {"type": "text", "text": "Вторая часть"},
+            "ignored",
+        ])
+        self.assertEqual(content, "Первая часть\nВторая часть")
+
 
 if __name__ == "__main__":
     unittest.main()
