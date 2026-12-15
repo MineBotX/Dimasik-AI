@@ -1,6 +1,7 @@
 import ctypes
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -1183,12 +1184,30 @@ class DimasikApp:
                         if line.strip().lower().startswith("build:"):
                             release_version = line.split(":", 1)[1].strip()
                             break
-                    if release_version and release_version == local_version:
+                    if not re.fullmatch(r"[0-9a-fA-F]{40}", release_version):
+                        result = ("unknown", "У релиза отсутствует корректный SHA сборки. Обновление заблокировано.")
+                    elif not re.fullmatch(r"[0-9a-fA-F]{40}", local_version):
+                        result = ("unknown", "Не удалось определить установленную версию (VERSION отсутствует или повреждён). Автообновление заблокировано, чтобы не установить старую сборку.")
+                    elif release_version.lower() == local_version.lower():
                         result = ("current", "Установлена последняя версия.")
-                    elif not release_version:
-                        result = ("unknown", "У релиза нет номера сборки. Проверка станет доступна после следующей публикации.")
                     else:
-                        result = ("available", asset.get("browser_download_url", ""))
+                        compare_url = (
+                            "https://api.github.com/repos/MineBotX/Dimasik-AI/compare/"
+                            + local_version + "..." + release_version
+                        )
+                        compare = requests.get(
+                            compare_url,
+                            headers={"Accept": "application/vnd.github+json"},
+                            timeout=12,
+                        )
+                        compare.raise_for_status()
+                        comparison = compare.json()
+                        if comparison.get("status") == "ahead" and int(comparison.get("ahead_by", 0)) > 0:
+                            result = ("available", (asset.get("browser_download_url", ""), release_version, local_version))
+                        elif comparison.get("status") == "behind":
+                            result = ("current", "Установлена версия новее опубликованного релиза. Откат не требуется.")
+                        else:
+                            result = ("unknown", "История версий различается или не может быть проверена. Обновление заблокировано, чтобы избежать отката.")
         except Exception as exc:
             result = ("error", str(exc))
         def finish():
@@ -1196,17 +1215,22 @@ class DimasikApp:
             kind, data = result
             if kind == "available":
                 if messagebox.askyesno("Обновление", "Доступна новая версия Димасика. Установить сейчас? Приложение перезапустится."):
-                    self._start_update(data)
+                    self._start_update(*data)
             elif not silent:
                 messagebox.showinfo("Обновления", data)
         self.root.after(0, finish)
 
-    def _start_update(self, url):
+    def _start_update(self, url, expected_version, local_version):
         script = ROOT / "update.ps1"
         if not script.exists():
             messagebox.showerror("Обновление", "Не найден update.ps1. Скачай новый комплект приложения.")
             return
-        subprocess.Popen(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), "-DownloadUrl", url, "-TargetDir", str(ROOT), "-ProcessId", str(os.getpid())], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        subprocess.Popen([
+            "powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+            "-File", str(script), "-DownloadUrl", url, "-TargetDir", str(ROOT),
+            "-ProcessId", str(os.getpid()), "-ExpectedVersion", expected_version,
+            "-LocalVersion", local_version,
+        ], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         self.close()
 
     def _append(self, who, message, tag):
