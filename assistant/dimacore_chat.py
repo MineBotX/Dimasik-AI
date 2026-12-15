@@ -3,7 +3,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from dimacore_transformer import ByteTokenizer, DimaCoreTransformer, TransformerConfig, load_checkpoint, torch
+try:
+    from .dimacore_transformer import ByteTokenizer, DimaCoreTransformer, TransformerConfig, load_checkpoint, torch
+except ImportError:  # Direct execution / PyInstaller script-directory mode
+    from dimacore_transformer import ByteTokenizer, DimaCoreTransformer, TransformerConfig, load_checkpoint, torch
 
 
 TARGET_CONFIG = TransformerConfig(width=32, layers=11, heads=4, context=128)
