@@ -62,24 +62,34 @@ python evaluate_dimacore.py --checkpoint brain/dimacore_transformer.best.pt --co
 фактов, кода, следования инструкциям и устойчивости к ошибочным запросам.
 
 
-## DimaCore Transformer 150K и подключение к чату
+## DimaCore Transformer 200K и подключение к чату
 
-В приложении доступен отдельный пункт «DimaCore Transformer · 150K».
-Он загружает только checkpoint `brain/dimacore_150k.pt`; при отсутствии
+В приложении доступен отдельный пункт «DimaCore Transformer · 200K».
+Он загружает только checkpoint `brain/dimacore_200k.pt`; при отсутствии
 весов приложение сообщает, что модель ещё нужно обучить, и не подменяет её
 случайными весами или Granite.
 
-Фиксированная конфигурация: width=32, layers=11, heads=4, context=128.
-С учётом tied token/output embeddings и SwiGLU это **151 104 обучаемых
-параметра**. Число вычисляется по фактическим параметрам PyTorch-модели.
+Фиксированная конфигурация: width=40, layers=9, heads=4, context=256.
+С учётом tied token/output embeddings и SwiGLU это **199 920 обучаемых
+параметров** — практически 200 тысяч. Число проверяется unit-тестом по
+фактическим параметрам PyTorch-модели.
 
-Обучение на корпусе UTF-8:
+Обучение на корпусе UTF-8 (первичный запуск без `--resume`):
 
 ```powershell
-python train_dimacore_transformer.py --data training_data.txt --output brain/dimacore_150k.pt --target-150k --steps 3000
+python train_dimacore_transformer.py --data training_data.txt --output brain/dimacore_200k.pt --target-200k --steps 5000 --device cpu
 ```
 
-Выбор DimaCore 150K в чате не переключает автоматически другие функции
-(например, агентный режим и генератор кода). Это экспериментальная модель;
-до обучения checkpoint и оценки качества она не предназначена для
-полноценных ответов.
+Для продолжения именно этого запуска с тем же корпусом и checkpoint добавь
+`--resume`. Не используй старые веса 150K: архитектуры несовместимы.
+Перед подключением проверь лучший checkpoint `brain/dimacore_200k.best.pt`
+на отдельном тестовом корпусе командой:
+
+```powershell
+python evaluate_dimacore.py --checkpoint brain/dimacore_200k.best.pt --corpus evaluation_text.txt --prompt "Объясни, что такое рекурсия"
+```
+
+DimaCore 200K остаётся экспериментальной моделью: число параметров само по
+себе не гарантирует качество ответов. Для обучения нужен достаточно большой,
+разнообразный и лицензированный корпус, а для оценки — отдельный тестовый
+набор.
