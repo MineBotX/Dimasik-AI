@@ -9,7 +9,10 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 import math
 
-from .dimacore_memory import DimaCoreMemoryProfile, get_memory_profile
+try:
+    from .dimacore_memory import DimaCoreMemoryProfile, get_memory_profile
+except ImportError:  # PyInstaller may load this module outside the assistant package
+    from dimacore_memory import DimaCoreMemoryProfile, get_memory_profile
 
 VOCAB_SIZE = 259  # UTF-8 bytes plus PAD/BOS/EOS
 CHECKPOINT_FORMAT = 2
