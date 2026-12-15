@@ -1,11 +1,5 @@
 {
   "assistant_name": "Димасик",
-  "wake_words": [
-    "димасик",
-    "димас",
-    "димка",
-    "димон"
-  ],
   "voice_rate": 165,
   "voice_name": "",
   "voice_volume": 1,
