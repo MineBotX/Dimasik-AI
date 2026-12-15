@@ -37,6 +37,13 @@ class DimaCoreTransformerTests(unittest.TestCase):
         self.assertEqual(count, 100672)
 
     @unittest.skipIf(torch is None, "PyTorch is an optional dependency")
+    def test_target_150k_parameter_count(self):
+        config = TransformerConfig(width=32, layers=11, heads=4, context=128)
+        model = DimaCoreTransformer(config)
+        count = sum(parameter.numel() for parameter in model.parameters() if parameter.requires_grad)
+        self.assertEqual(count, 151104)
+
+    @unittest.skipIf(torch is None, "PyTorch is an optional dependency")
     def test_transformer_forward_shape(self):
         import torch as torch_module
         config = TransformerConfig(width=24, layers=2, heads=3, context=16)
