@@ -45,7 +45,7 @@ if ($LASTEXITCODE -ne 0) { Fail "pip upgrade failed." }
 if ($LASTEXITCODE -ne 0) { Fail "Python packages installation failed." }
 
 Write-Host "== Подготовка приложения завершена ==" -ForegroundColor Cyan
-Write-Host "Обучение DimaCore не запускается автоматически. При необходимости выполни: .venv\\Scripts\\python.exe train_brain.py" -ForegroundColor Yellow
+Write-Host "Обучение DimaCore не запускается автоматически. При необходимости выполни: .venv\Scripts\python.exe train_brain.py" -ForegroundColor Yellow
 
 Write-Host "== Creating desktop shortcut ==" -ForegroundColor Cyan
 $Shell = New-Object -ComObject WScript.Shell
