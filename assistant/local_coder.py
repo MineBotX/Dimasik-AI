@@ -279,6 +279,15 @@ class LocalCoder:
                 raise RuntimeError(f"Ошибка обращения к локальной модели: {exc}") from exc
 
     @staticmethod
+    def _message_content_text(content) -> str:
+        if isinstance(content, list):
+            return "\n".join(
+                str(item.get("text", ""))
+                for item in content if isinstance(item, dict)
+            ).strip()
+        return str(content or "").strip()
+
+    @staticmethod
     def _chat_messages(prompt: str, conversation=None, personality: str = "", task_prompt: str = "") -> list[dict]:
         system = (
             "Ты Димасик — универсальный локальный AI-помощник. Отвечай по-русски, "
@@ -342,12 +351,9 @@ class LocalCoder:
                 choices = response.json().get("choices") or []
                 if not choices:
                     raise RuntimeError("Модель вернула пустой ответ.")
-                content = choices[0].get("message", {}).get("content")
-                if isinstance(content, list):
-                    content = "\n".join(
-                        item.get("text", "") for item in content if isinstance(item, dict)
-                    )
-                answer = str(content or "").strip()
+                answer = self._message_content_text(
+                    choices[0].get("message", {}).get("content")
+                )
                 if not answer:
                     raise RuntimeError("Модель не смогла сформировать ответ.")
                 return answer
