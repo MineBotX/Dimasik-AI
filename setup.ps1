@@ -44,9 +44,6 @@ if ($LASTEXITCODE -ne 0) { Fail "pip upgrade failed." }
 & $VenvPython -m pip install -r (Join-Path $Root "requirements.txt")
 if ($LASTEXITCODE -ne 0) { Fail "Python packages installation failed." }
 
-Write-Host "== Проверка русской модели речи ==" -ForegroundColor Cyan
-& (Join-Path $Root "install-vosk-model.ps1")
-if ($LASTEXITCODE -ne 0) { Fail "Не удалось установить модель распознавания речи." }
 Write-Host "== Обучение собственного ядра Димасика ==" -ForegroundColor Cyan
 & $VenvPython (Join-Path $Root "train_brain.py")
 if ($LASTEXITCODE -ne 0) { Fail "Не удалось обучить собственное ядро." }
