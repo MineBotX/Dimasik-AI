@@ -25,6 +25,11 @@ on:
 permissions:
   contents: write
 
+# A newer push to main cancels an older build so it cannot publish stale assets.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: windows-latest
