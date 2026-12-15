@@ -116,7 +116,7 @@ jobs:
           $ErrorActionPreference = "Stop"
           $headLine = git ls-remote origin refs/heads/main
           if (!$headLine) { throw "Could not verify the current main commit." }
-          $mainSha = ($headLine -split '\\s+')[0]
+          $mainSha = ($headLine -split '\s+')[0]
           if ($mainSha -ne $env:GITHUB_SHA) {
             "publish=false" >> $env:GITHUB_OUTPUT
             Write-Host "Skipping stale build $env:GITHUB_SHA; main is now $mainSha."
