@@ -89,6 +89,7 @@ def train(data_path, output_path, steps=1000, learning_rate=3e-4, device="auto",
         raise ValueError("Недостаточно текста для обучающей и проверочной выборок.")
 
     target = Path(output_path)
+    best_target = target.with_name(target.stem + ".best" + target.suffix)
     target_device = torch.device(device)
     batch_size = max(1, min(int(profile.batch_size), 8))
     accumulation = max(1, int(profile.gradient_accumulation))
@@ -122,7 +123,6 @@ def train(data_path, output_path, steps=1000, learning_rate=3e-4, device="auto",
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
     model.train()
     stale_validations = 0
-    best_target = target.with_name(target.stem + ".best" + target.suffix)
     for step in range(start_step + 1, start_step + int(steps) + 1):
         # Warm-up followed by cosine decay; learning rate never reaches zero.
         warmup = min(1.0, step / max(10, int(steps * 0.03)))
