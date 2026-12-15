@@ -176,7 +176,7 @@ class LocalImageGenerator:
             raise RuntimeError(
                 (result.stderr or result.stdout or "Не удалось определить устройства")[-2500:]
             )
-        return result.stdout + "\\n" + result.stderr
+        return result.stdout + "\n" + result.stderr
 
     def _select_runtime(self) -> tuple[Path, str]:
         """Prefer Vulkan when available; fall back to the independent CPU build."""
@@ -285,7 +285,7 @@ class LocalImageGenerator:
                 break
 
             last_details = (
-                (result.stderr or "") + "\\n" + (result.stdout or "")
+                (result.stderr or "") + "\n" + (result.stdout or "")
             ).strip()[-4500:]
 
         if result is None or result.returncode != 0 or not output_path.is_file():
@@ -296,7 +296,7 @@ class LocalImageGenerator:
                     pass
             raise RuntimeError(
                 "Движок не смог создать изображение."
-                + (("\\nПодробности: " + last_details) if last_details else "")
+                + (("\nПодробности: " + last_details) if last_details else "")
             )
 
         if output_path.stat().st_size < 1024:
