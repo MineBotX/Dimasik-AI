@@ -1,4 +1,4 @@
-"""Chat adapter for the fixed ~100K-parameter DimaCore Transformer."""
+"""Chat adapter for the fixed ~150K-parameter DimaCore Transformer."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -6,7 +6,7 @@ from pathlib import Path
 from dimacore_transformer import ByteTokenizer, DimaCoreTransformer, TransformerConfig, load_checkpoint, torch
 
 
-TARGET_CONFIG = TransformerConfig(width=32, layers=7, heads=4, context=128)
+TARGET_CONFIG = TransformerConfig(width=32, layers=11, heads=4, context=128)
 
 
 def parameter_count(model) -> int:
@@ -15,7 +15,7 @@ def parameter_count(model) -> int:
 
 class DimaCoreChatRuntime:
     def __init__(self, root: Path):
-        self.checkpoint = Path(root) / "brain" / "dimacore_100k.pt"
+        self.checkpoint = Path(root) / "brain" / "dimacore_150k.pt"
         self._model = None
         self._tokenizer = ByteTokenizer()
 
@@ -28,13 +28,13 @@ class DimaCoreChatRuntime:
             raise RuntimeError("Для DimaCore Transformer установи PyTorch.")
         if not self.checkpoint.is_file():
             raise RuntimeError(
-                "Обученные веса DimaCore 100K не найдены. "
-                "Сначала выполни train_dimacore_transformer.py с параметром --target-100k."
+                "Обученные веса DimaCore 150K не найдены. "
+                "Сначала выполни train_dimacore_transformer.py с параметром --target-150k."
             )
         if self._model is None:
             model, _payload = load_checkpoint(self.checkpoint, map_location="cpu")
             if model.config != TARGET_CONFIG:
-                raise RuntimeError("Checkpoint имеет другую конфигурацию, ожидалась DimaCore 100K.")
+                raise RuntimeError("Checkpoint имеет другую конфигурацию, ожидалась DimaCore 150K.")
             self._model = model.eval()
         return self._model
 
@@ -60,5 +60,5 @@ class DimaCoreChatRuntime:
         )
         answer = self._tokenizer.decode(output[0, len(ids):].tolist()).strip()
         if not answer:
-            raise RuntimeError("DimaCore 100K не сгенерировал ответ. Проверь обучение модели.")
+            raise RuntimeError("DimaCore 150K не сгенерировал ответ. Проверь обучение модели.")
         return answer
