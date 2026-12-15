@@ -1,4 +1,4 @@
-"""Chat adapter for the fixed ~200K-parameter DimaCore Transformer."""
+"""Chat adapter for the fixed ~150K-parameter DimaCore Transformer."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -9,7 +9,7 @@ except ImportError:  # Direct execution / PyInstaller script-directory mode
     from dimacore_transformer import ByteTokenizer, DimaCoreTransformer, TransformerConfig, load_checkpoint, torch
 
 
-TARGET_CONFIG = TransformerConfig(width=40, layers=9, heads=4, context=256)
+TARGET_CONFIG = TransformerConfig(width=32, layers=11, heads=4, context=128)
 
 
 def parameter_count(model) -> int:
@@ -20,7 +20,7 @@ class DimaCoreChatRuntime:
     def __init__(self, root: Path):
         self.checkpoint_dir = Path(root) / "brain"
         self.checkpoint_dir.mkdir(parents=True, exist_ok=True)
-        self.checkpoint = self.checkpoint_dir / "dimacore_200k.pt"
+        self.checkpoint = self.checkpoint_dir / "dimacore_150k.pt"
         self._model = None
         self._tokenizer = ByteTokenizer()
 
@@ -33,13 +33,13 @@ class DimaCoreChatRuntime:
             raise RuntimeError("Для DimaCore Transformer установи PyTorch.")
         if not self.checkpoint.is_file():
             raise RuntimeError(
-                "Обученные веса DimaCore 200K не найдены. "
-                "Сначала выполни train_dimacore_transformer.py с параметром --target-200k."
+                "Обученные веса DimaCore 150K не найдены. "
+                "Сначала выполни train_dimacore_transformer.py с параметром --target-150k."
             )
         if self._model is None:
             model, _payload = load_checkpoint(self.checkpoint, map_location="cpu")
             if model.config != TARGET_CONFIG:
-                raise RuntimeError("Checkpoint имеет другую конфигурацию, ожидалась DimaCore 200K.")
+                raise RuntimeError("Checkpoint имеет другую конфигурацию, ожидалась DimaCore 150K.")
             self._model = model.eval()
         return self._model
 
