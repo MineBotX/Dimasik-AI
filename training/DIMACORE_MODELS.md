@@ -62,24 +62,24 @@ python evaluate_dimacore.py --checkpoint brain/dimacore_transformer.best.pt --co
 фактов, кода, следования инструкциям и устойчивости к ошибочным запросам.
 
 
-## DimaCore Transformer 100K и подключение к чату
+## DimaCore Transformer 150K и подключение к чату
 
-В приложении доступен отдельный пункт «DimaCore Transformer · 100K».
-Он загружает только checkpoint `brain/dimacore_100k.pt`; при отсутствии
+В приложении доступен отдельный пункт «DimaCore Transformer · 150K».
+Он загружает только checkpoint `brain/dimacore_150k.pt`; при отсутствии
 весов приложение сообщает, что модель ещё нужно обучить, и не подменяет её
 случайными весами или Granite.
 
-Фиксированная конфигурация: width=32, layers=7, heads=4, context=128.
-С учётом tied token/output embeddings и SwiGLU это **100 672 обучаемых
+Фиксированная конфигурация: width=32, layers=11, heads=4, context=128.
+С учётом tied token/output embeddings и SwiGLU это **151 104 обучаемых
 параметра**. Число вычисляется по фактическим параметрам PyTorch-модели.
 
 Обучение на корпусе UTF-8:
 
 ```powershell
-python train_dimacore_transformer.py --data training_data.txt --output brain/dimacore_100k.pt --target-100k --steps 3000
+python train_dimacore_transformer.py --data training_data.txt --output brain/dimacore_150k.pt --target-150k --steps 3000
 ```
 
-Выбор DimaCore 100K в чате не переключает автоматически другие функции
+Выбор DimaCore 150K в чате не переключает автоматически другие функции
 (например, агентный режим и генератор кода). Это экспериментальная модель;
 до обучения checkpoint и оценки качества она не предназначена для
 полноценных ответов.
