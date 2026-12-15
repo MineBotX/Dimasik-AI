@@ -1172,7 +1172,7 @@ class DimasikApp:
             else:
                 r.raise_for_status()
                 release = r.json()
-                asset = next((a for a in release.get("assets", []) if a.get("name") == "Dimasik-Windows-GUI-x64.zip"), None)
+                asset = next((a for a in release.get("assets", []) if a.get("name") == "Dimasik-Windows-Portable-x64.zip"), None)
                 if not asset:
                     result = ("none", "Архив обновления пока не найден.")
                 else:
