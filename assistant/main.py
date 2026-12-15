@@ -1,7 +1,6 @@
 import ctypes
 import json
 import os
-import queue
 import subprocess
 import sys
 import time
@@ -16,14 +15,6 @@ from urllib.parse import quote_plus
 
 import pyttsx3
 import requests
-import sounddevice as sd
-try:
-    from vosk import KaldiRecognizer, Model
-    VOSK_IMPORT_ERROR = ""
-except Exception as _vosk_import_exc:
-    KaldiRecognizer = None
-    Model = None
-    VOSK_IMPORT_ERROR = str(_vosk_import_exc)
 from brain import DimasikBrain
 from math_solver import is_math_request, solve_math, MathInputError
 from github_manager import GitHubManager
@@ -46,16 +37,12 @@ from dimacore_chat import DimaCoreChatRuntime
 
 ROOT = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[1]
 CONFIG_PATH = ROOT / "config.json"
-VOSK_MODEL = ROOT / "models" / "vosk-model-small-ru-0.22"
-SAMPLE_RATE = 16000
-audio_queue = queue.Queue(maxsize=80)
 history = deque(maxlen=16)
 UI_APP = None
 RELEASE_API = "https://api.github.com/repos/MineBotX/Dimasik-AI/releases/tags/latest"
 
 DEFAULTS = {
     "assistant_name": "Димасик",
-    "wake_words": ["димасик", "димас", "димка", "димон"],
     "voice_rate": 165,
     "voice_name": "",
     "voice_volume": 1.0,
@@ -98,7 +85,6 @@ def load_config():
             print("Не удалось прочитать config.json:", exc)
     else:
         CONFIG_PATH.write_text(json.dumps(DEFAULTS, ensure_ascii=False, indent=2), encoding="utf-8")
-    config["wake_words"] = [str(x).lower() for x in config.get("wake_words", DEFAULTS["wake_words"])]
     apps = config.get("apps") if isinstance(config.get("apps"), dict) else {}
     websites = config.get("websites") if isinstance(config.get("websites"), dict) else {}
     # Голосовая команда перед сравнением приводится к нижнему регистру,
@@ -117,7 +103,6 @@ IMAGE_GENERATOR = LocalImageGenerator(ROOT)
 NATIVE_ILLUSTRATOR = NativeIllustrator(ROOT)
 DIMA_PICTURES = DimaCorePictures(ROOT)
 PRODUCTIVITY = ProductivityStore(ROOT / "brain" / "productivity.sqlite3")
-WAKE_WORDS = tuple(CONFIG["wake_words"])
 tts = pyttsx3.init()
 tts.setProperty("rate", max(100, min(250, int(CONFIG.get("voice_rate", 172)))))
 tts.setProperty("volume", max(0.0, min(1.0, float(CONFIG.get("voice_volume", 1.0)))))
@@ -150,14 +135,6 @@ def read_app_version():
         return "dev"
 
 
-def flush_audio():
-    while True:
-        try:
-            audio_queue.get_nowait()
-        except queue.Empty:
-            break
-
-
 def configure_voice():
     try:
         voices = tts.getProperty("voices") or []
@@ -186,9 +163,7 @@ def speak(message):
         UI_APP.post_message(ASSISTANT_NAME, message)
     # Source code is shown in the chat but is not read aloud token by token.
     if "\x60\x60\x60" in message:
-        flush_audio()
         return
-    flush_audio()
     try:
         # Change speaking tempo with the detected emotion.
         emotion, _label, _color = mood_for_text(message)
@@ -201,30 +176,6 @@ def speak(message):
         tts.setProperty("rate", base_rate)
     except Exception as exc:
         print("Ошибка озвучивания:", exc)
-    flush_audio()
-
-
-def audio_callback(indata, frames, callback_time, status):
-    try:
-        audio_queue.put_nowait(bytes(indata))
-    except queue.Full:
-        pass
-
-
-def listen(model, prompt):
-    recognizer = KaldiRecognizer(model, SAMPLE_RATE)
-    print("\n" + prompt)
-    flush_audio()
-    with sd.RawInputStream(samplerate=SAMPLE_RATE, blocksize=4000, dtype="int16",
-                           channels=1, callback=audio_callback):
-        while True:
-            data = audio_queue.get()
-            if recognizer.AcceptWaveform(data):
-                phrase = json.loads(recognizer.Result()).get("text", "").strip().lower()
-                if phrase:
-                    return phrase
-
-
 def brain_ready():
     return BRAIN.ready
 
@@ -583,12 +534,9 @@ class DimasikApp:
         self.root.geometry("1180x780")
         self.root.minsize(840, 640)
         self.root.configure(bg=self.BG)
-        self.running = threading.Event()
         self.github = GitHubManager()
         self.email = EmailManager()
         self.email_account = CONFIG.get("email_account", {})
-        self.worker = None
-        self.model = None
         self._image_previews = []
         self.api_http_server = None
         self.api_thread = None
@@ -625,13 +573,6 @@ class DimasikApp:
         self.status = tk.Label(header, text="●  ЗАПУСК СИСТЕМЫ...", bg=self.PANEL,
                                fg=self.ACCENT, font=("Segoe UI", 10, "bold"))
         self.status.pack(side="right", padx=(8, 22))
-        self.mic_btn = RoundedButton(
-            header, text="🎙  МИКРОФОН", command=self.toggle_listening,
-            bg=self.GREEN, fg="#ffffff", activebackground="#e8f4ee",
-            font=("Segoe UI", 9, "bold"), padx=14, pady=8, radius=12,
-            border="#285c4b", canvas_bg=self.PANEL,
-        )
-        self.mic_btn.pack(side="right", padx=10, pady=8)
 
         # Основная трёхколоночная область
         shell = tk.Frame(self.root, bg=self.BG)
@@ -666,7 +607,6 @@ class DimasikApp:
 
         nav_button("⌂   Главная", lambda: self.entry.focus_set(), active=True)
         nav_button("☏   Чат", lambda: self.entry.focus_set())
-        nav_button("♩   Голос", self.toggle_listening)
         nav_button("⌕   Поиск", lambda: self._quick_prompt("Найди в интернете "))
         nav_button("▤   Файлы", self.attach_file)
         nav_button("▧   Генерация изображений", self.image_action)
@@ -725,8 +665,6 @@ class DimasikApp:
 
         feature_card(0, 0, "💬  Чат", "Общайся с Димасиком на любые темы",
                      lambda: self.entry.focus_set(), "#2686e8")
-        feature_card(0, 1, "🎙  Голос", "Говори и слушай ответы",
-                     self.toggle_listening, "#16b981")
         feature_card(0, 2, "⌕  Поиск", "Находи информацию в интернете",
                      lambda: self._quick_prompt("Найди в интернете "), "#8060e8")
         feature_card(1, 0, "▤  Файлы", "Анализируй документы, тексты и код",
@@ -863,13 +801,13 @@ class DimasikApp:
         self.update_btn.pack(fill="x")
         tk.Label(
             self.root,
-            text="Димасик  •  Vosk  •  DimaCore 3.0  •  Granite  •  Stable Diffusion",
+            text="Димасик  •  DimaCore 3.0  •  Granite  •  Stable Diffusion",
             bg=self.BG, fg="#9299a3", font=("Segoe UI", 8), pady=5,
         ).pack()
 
         self._append(
             "СИСТЕМА",
-            "Привет! Я Димасик. Напиши сообщение или включи микрофон.",
+            "Привет! Я Димасик. Напиши сообщение, и я помогу.",
             "system",
         )
 
@@ -1296,46 +1234,9 @@ class DimasikApp:
 
     def initialize(self):
         configure_voice()
-        # Ошибка Vosk не должна блокировать запуск текстового чата/API.
-        voice_error = VOSK_IMPORT_ERROR
-        if Model is None:
-            voice_error = voice_error or "Пакет vosk недоступен."
-        else:
-            candidates = [VOSK_MODEL]
-            models_root = ROOT / "models"
-            if models_root.is_dir():
-                candidates.extend(path.parent.parent for path in models_root.glob("**/conf/model.conf"))
-            model_path = next((
-                path for path in candidates
-                if path.is_dir()
-                and (path / "conf" / "model.conf").is_file()
-                and (path / "am" / "final.mdl").is_file()
-                and (path / "graph" / "words.txt").is_file()
-                and any((path / "graph" / name).is_file() for name in ("HCLr.fst", "HCLG.fst"))
-            ), None)
-            if model_path is None:
-                voice_error = "Папка модели найдена не полностью. Нужны conf/model.conf, am/final.mdl и файлы graph."
-            else:
-                try:
-                    self.model = Model(str(model_path))
-                except Exception as exc:
-                    voice_error = f"{type(exc).__name__}: {exc} (путь: {model_path})"
-
-        if voice_error:
-            self.model = None
-            self._append(
-                "СИСТЕМА",
-                "Голосовое распознавание недоступно: " + voice_error
-                + "\nТекстовый чат и локальный API продолжают работать. "
-                  "Переустанови модель речи через Install-Vosk-Model.bat.",
-                "system",
-            )
         if brain_ready():
-            status = "Готов к работе" if not voice_error else "Готов · без голосового ввода"
-            self.set_status(status, self.GREEN if not voice_error else "#f4c76b")
-            self._append("СИСТЕМА", "Готов к работе. " +
-                         ("Нажми «Включить микрофон» или напиши сообщение."
-                          if not voice_error else "Голосовой ввод пока отключён; можешь писать сообщения."), "system")
+            self.set_status("Готов к работе", self.GREEN)
+            self._append("СИСТЕМА", "Готов к работе. Напиши сообщение в чат.", "system")
         else:
             self.set_status("Нужно обучение ядра", "#f4c76b")
             self._append("СИСТЕМА", "Собственное нейросетевое ядро ещё не обучено. Добавь примеры в training_data.txt и запусти train_brain.py.", "system")
@@ -1386,68 +1287,6 @@ class DimasikApp:
             speak("Ошибка ИИ-агента: " + str(exc))
         finally:
             self.root.after(0, lambda: self.send_btn.configure(state="normal"))
-
-    def toggle_listening(self):
-        if self.running.is_set():
-            self.running.clear()
-            self.mic_btn.configure(text="▶  Включить микрофон")
-            self.set_status("Микрофон выключен", self.MUTED)
-            return
-        if self.model is None:
-            messagebox.showwarning("Димасик", "Голосовой ввод недоступен. Текстовый чат работает. Запусти Install-Vosk-Model.bat для восстановления модели речи.")
-            return
-        try:
-            device = sd.query_devices(kind="input")
-            if not device or int(device.get("max_input_channels", 0)) < 1:
-                raise RuntimeError("Windows не обнаружила устройство записи.")
-            with sd.RawInputStream(samplerate=SAMPLE_RATE, blocksize=4000, dtype="int16",
-                                   channels=1, callback=audio_callback):
-                pass
-        except Exception as exc:
-            devices = sd.query_devices()
-            inputs = [f"{i}: {d['name']} (каналов: {d['max_input_channels']})"
-                      for i, d in enumerate(devices) if d.get("max_input_channels", 0) > 0]
-            details = "\n".join(inputs) or "Входные устройства не найдены."
-            messagebox.showerror("Не удалось включить микрофон",
-                f"{exc}\n\nПроверь разрешение Windows для микрофона и выбери устройство записи по умолчанию.\n\nНайденные устройства:\n{details}")
-            self.set_status("Микрофон недоступен", "#ff7777")
-            return
-        self.running.set()
-        self.mic_btn.configure(text="■  Выключить микрофон")
-        self.set_status("Слушаю ключевое слово «" + ASSISTANT_NAME + "»")
-        self.set_mood(("👂", "Внимательно слушаю", self.ACCENT))
-        self.worker = threading.Thread(target=self._listen_loop, daemon=True)
-        self.worker.start()
-
-    def _listen_loop(self):
-        while self.running.is_set():
-            try:
-                phrase = listen(self.model, "Ожидаю ключевое слово")
-                if not self.running.is_set():
-                    break
-                self.root.after(0, lambda p=phrase: self._append("РАСПОЗНАНО", p, "system"))
-                wake = next((word for word in WAKE_WORDS if word in phrase), None)
-                if not wake:
-                    continue
-                command = phrase.replace(wake, "", 1).strip(" ,.!?;:")
-                if not command:
-                    self.set_status("Слушаю команду...", self.GREEN)
-                    command = listen(self.model, "Говори, я слушаю")
-                if command:
-                    self.post_message("ТЫ", command)
-                    if not execute_command(command):
-                        self.running.clear()
-                        break
-                self.set_status("Слушаю ключевое слово «" + ASSISTANT_NAME + "»")
-            except Exception as exc:
-                self.running.clear()
-                self.set_status("Ошибка микрофона", "#ff7777")
-                self.root.after(0, lambda e=str(exc): messagebox.showerror(
-                    "Ошибка микрофона", f"Не удалось продолжить запись: {e}\n\nПроверь разрешения Windows: Параметры → Конфиденциальность и безопасность → Микрофон."))
-                break
-        self.root.after(0, lambda: self.mic_btn.configure(text="▶  Включить микрофон"))
-
-
 
     def open_github(self):
         win = tk.Toplevel(self.root)
@@ -1688,8 +1527,6 @@ class DimasikApp:
 
         label(basic, "Имя помощника", (0, 4))
         name_field = entry(basic, CONFIG.get("assistant_name", "Димасик"))
-        label(basic, "Ключевые слова для активации (через запятую)")
-        wake_field = entry(basic, ", ".join(CONFIG.get("wake_words", [])))
         label(basic, "Характер и стиль ответов")
         personality = tk.Text(
             basic, height=7, bg=self.PANEL, fg=self.TEXT,
@@ -1872,18 +1709,11 @@ class DimasikApp:
             return result
 
         def save():
-            global ASSISTANT_NAME, WAKE_WORDS
+            global ASSISTANT_NAME
             try:
                 assistant_name = name_field.get().strip()
                 if not assistant_name:
                     raise ValueError("Укажи имя помощника.")
-                wake_words = list(dict.fromkeys(
-                    word.strip().lower()
-                    for word in wake_field.get().replace(";", ",").split(",")
-                    if word.strip()
-                ))
-                if not wake_words:
-                    raise ValueError("Добавь хотя бы одно ключевое слово для активации.")
                 search_url = search_field.get().strip()
                 if not search_url.startswith(("https://", "http://")) or "{query}" not in search_url:
                     raise ValueError("В адресе поиска должен быть http:// или https:// и шаблон {query}.")
@@ -1892,7 +1722,6 @@ class DimasikApp:
                 updated = dict(CONFIG)
                 updated.update({
                     "assistant_name": assistant_name,
-                    "wake_words": wake_words,
                     "voice_rate": int(rate_value.get()),
                     "voice_name": voice_ids.get(voice_box.get(), ""),
                     "voice_volume": volume_value.get() / 100.0,
@@ -1915,7 +1744,6 @@ class DimasikApp:
                 CONFIG.clear()
                 CONFIG.update(updated)
                 ASSISTANT_NAME = assistant_name
-                WAKE_WORDS = tuple(wake_words)
                 self.root.title(ASSISTANT_NAME + " — локальный ИИ")
                 self.name_label.configure(text="◈  " + ASSISTANT_NAME)
                 tts.setProperty("rate", updated["voice_rate"])
@@ -1957,7 +1785,6 @@ class DimasikApp:
         self._append("СИСТЕМА", "История диалога очищена.", "system")
 
     def close(self):
-        self.running.clear()
         if self.api_http_server is not None:
             try:
                 self.api_http_server.shutdown()
