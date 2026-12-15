@@ -12,7 +12,7 @@ class WindowsUpdateContractTests(unittest.TestCase):
         app = (ROOT / "assistant" / "main.py").read_text(encoding="utf-8")
         workflow = (ROOT / ".github" / "workflows" / "build-windows.yml").read_text(encoding="utf-8")
         published = re.search(
-            r'DestinationPath\s*=\s*"([^"]+\.zip)"', workflow
+            r'-DestinationPath\s+"([^"]+\.zip)"', workflow
         )
         self.assertIsNotNone(published, "CI must declare its portable ZIP output")
         self.assertIn(
