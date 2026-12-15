@@ -22,10 +22,13 @@ def main() -> None:
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--save-every", type=int, default=250)
     parser.add_argument("--seed", type=int, default=1234)
+    parser.add_argument("--target-100k", action="store_true",
+                        help="использовать компактную конфигурацию на 100 672 параметра")
     args = parser.parse_args()
     config = train(
         args.data, args.output, args.steps, args.learning_rate, args.device,
         args.resume, args.save_every, 0.05, args.seed,
+        target_100k=args.target_100k, target_150k=not args.target_100k,
     )
     print("DimaCore Code config:", config.to_dict())
     print("Checkpoint:", Path(args.output).resolve())
