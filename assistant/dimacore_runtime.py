@@ -1,7 +1,10 @@
 """Runtime adapter for the dedicated DimaCore Code checkpoint."""
 from __future__ import annotations
 from pathlib import Path
-from dimacore_transformer import ByteTokenizer, load_checkpoint, torch
+try:
+    from .dimacore_transformer import ByteTokenizer, load_checkpoint, torch
+except ImportError:  # Direct execution / PyInstaller script-directory mode
+    from dimacore_transformer import ByteTokenizer, load_checkpoint, torch
 
 class DimaCoreRuntime:
     """Runs only a trained checkpoint; random weights are never treated as useful."""
