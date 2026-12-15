@@ -8,8 +8,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from image_generator import LocalImageGenerator
-from native_illustrator import NativeIllustrator
+try:
+    from .image_generator import LocalImageGenerator
+    from .native_illustrator import NativeIllustrator
+except ImportError:  # Direct execution / PyInstaller script-directory mode
+    from image_generator import LocalImageGenerator
+    from native_illustrator import NativeIllustrator
 
 
 class DimaCorePictures:
