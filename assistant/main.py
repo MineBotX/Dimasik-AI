@@ -717,7 +717,7 @@ class DimasikApp:
         compose_row.pack(fill="x")
         self.model_selector = ttk.Combobox(
             compose_row, textvariable=self.chat_model, state="readonly",
-            values=("Granite 4.2 3B", "DimaCore Transformer · 150K"),
+            values=("Granite 4.2 3B", "DimaCore Transformer · 150K", "DimaCore Code"),
             width=27, font=("Segoe UI", 9),
         )
         self.model_selector.pack(side="left", padx=(2, 8), ipady=5)
@@ -1274,7 +1274,16 @@ class DimasikApp:
                     for step in result.steps:
                         answer += "\n" + str(step["step"]) + ". " + step["tool"] + ": " + step["result"][:500]
                 speak(answer)
-            elif self.chat_model.get().startswith("DimaCore"):
+            elif self.chat_model.get() == "DimaCore Code":
+                self.set_status("Загружаю DimaCore Code…", self.ACCENT)
+                history.append({"role": "user", "content": text})
+                answer = CODE_WRITER.dimacore.generate_code(
+                    text, conversation=list(history)[:-1], max_tokens=2048
+                )
+                history.append({"role": "assistant", "content": answer})
+                self.post_message(ASSISTANT_NAME, answer)
+                self.set_status("DimaCore Code", self.GREEN)
+            elif self.chat_model.get() == "DimaCore Transformer · 150K":
                 self.set_status("Загружаю DimaCore 150K…", self.ACCENT)
                 history.append({"role": "user", "content": text})
                 answer = self.dimacore_chat.generate(text, conversation=list(history)[:-1])
