@@ -40,6 +40,13 @@ CONFIG_PATH = ROOT / "config.json"
 history = deque(maxlen=16)
 UI_APP = None
 RELEASE_API = "https://api.github.com/repos/MineBotX/Dimasik-AI/releases/tags/latest"
+DIMACORE_CHAT_MODELS = (
+    "DimaCore 3.0 · NumPy",
+    "DimaCore Transformer · 150K",
+    "DimaCore Code · 100K",
+    "DimaCore Pictures",
+)
+CHAT_MODEL_OPTIONS = ("Granite 4.2 3B",) + DIMACORE_CHAT_MODELS
 
 DEFAULTS = {
     "assistant_name": "Димасик",
@@ -717,8 +724,8 @@ class DimasikApp:
         compose_row.pack(fill="x")
         self.model_selector = ttk.Combobox(
             compose_row, textvariable=self.chat_model, state="readonly",
-            values=("Granite 4.2 3B", "DimaCore Transformer · 150K"),
-            width=27, font=("Segoe UI", 9),
+            values=CHAT_MODEL_OPTIONS,
+            width=32, font=("Segoe UI", 9),
         )
         self.model_selector.pack(side="left", padx=(2, 8), ipady=5)
         self.entry = tk.Entry(
@@ -1263,6 +1270,36 @@ class DimasikApp:
             personality="Строго следуй формату JSON. Не выдумывай результаты инструментов.",
         )
 
+    def _generate_dimacore_model(self, model_name, text, conversation):
+        """Run exactly the selected DimaCore model; never silently substitute another model."""
+        if model_name == "DimaCore 3.0 · NumPy":
+            if not BRAIN.ready:
+                detail = f" Причина: {BRAIN.load_error}" if BRAIN.load_error else ""
+                raise RuntimeError("Веса DimaCore 3.0 не найдены или не загружены. Обучи модель через train_brain.py." + detail)
+            context = []
+            for item in list(conversation)[-4:]:
+                role = str(item.get("role", ""))
+                content = str(item.get("content", "")).strip()
+                if role in ("user", "assistant") and content:
+                    context.append(f"{role}: {content[:400]}")
+            context.append("user: " + str(text).strip())
+            return BRAIN.answer("\n".join(context), max_tokens=96)
+
+        if model_name == "DimaCore Transformer · 150K":
+            return self.dimacore_chat.generate(text, conversation=conversation)
+
+        if model_name == "DimaCore Code · 100K":
+            return CODE_WRITER.dimacore.generate_code(text, conversation=conversation)
+
+        if model_name == "DimaCore Pictures":
+            image_path = DIMA_PICTURES.generate(text)
+            if image_path.suffix.lower() == ".png":
+                self.post_image_preview(str(image_path))
+            engine = "Stable Diffusion" if DIMA_PICTURES.neural_model_installed else "SVG fallback"
+            return f"Изображение создано через DimaCore Pictures ({engine}):\n{image_path}"
+
+        raise ValueError("Неизвестная модель DimaCore: " + str(model_name))
+
     def _answer_text(self, text):
         try:
             if self.agent_enabled:
@@ -1274,17 +1311,19 @@ class DimasikApp:
                     for step in result.steps:
                         answer += "\n" + str(step["step"]) + ". " + step["tool"] + ": " + step["result"][:500]
                 speak(answer)
-            elif self.chat_model.get().startswith("DimaCore"):
-                self.set_status("Загружаю DimaCore 150K…", self.ACCENT)
+            elif self.chat_model.get() in DIMACORE_CHAT_MODELS:
+                selected = self.chat_model.get()
+                self.set_status("Загружаю " + selected + "…", self.ACCENT)
+                conversation = list(history)
                 history.append({"role": "user", "content": text})
-                answer = self.dimacore_chat.generate(text, conversation=list(history)[:-1])
+                answer = self._generate_dimacore_model(selected, text, conversation)
                 history.append({"role": "assistant", "content": answer})
                 self.post_message(ASSISTANT_NAME, answer)
-                self.set_status("DimaCore 150K", self.GREEN)
+                self.set_status(selected, self.GREEN)
             else:
                 execute_command(text)
         except Exception as exc:
-            speak("Ошибка ИИ-агента: " + str(exc))
+            speak("Ошибка модели: " + str(exc))
         finally:
             self.root.after(0, lambda: self.send_btn.configure(state="normal"))
 
