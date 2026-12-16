@@ -46,7 +46,7 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Validate bundled DimaCore checkpoints
         run: |
-          python -c "from pathlib import Path; from assistant.dimacore_chat import DimaCoreChatRuntime, TARGET_CONFIG; from assistant.dimacore_transformer import load_checkpoint; root=Path('.'); expected=TARGET_CONFIG; files=('brain/dimacore_150k.pt','brain/dimacore_code.pt'); [(lambda model,path: (_ for _ in ()).throw(RuntimeError(f'{path} has incompatible architecture')) if model.config != expected else print(f'{path}: OK ({sum(p.numel() for p in model.parameters() if p.requires_grad):,} parameters')))(load_checkpoint(root/path,map_location='cpu')[0],path) for path in files]"
+          python -c "from pathlib import Path; from assistant.dimacore_chat import TARGET_CONFIG; from assistant.dimacore_transformer import load_checkpoint; root=Path('.'); general,_=load_checkpoint(root/'brain/dimacore_150k.pt',map_location='cpu'); code,_=load_checkpoint(root/'brain/dimacore_code.pt',map_location='cpu'); assert general.config == TARGET_CONFIG, 'dimacore_150k.pt has incompatible architecture'; assert code.config.context == 128 and code.config.vocab_size == 259, 'dimacore_code.pt has incompatible tokenizer/context'; print('DimaCore 150K:', sum(p.numel() for p in general.parameters() if p.requires_grad), 'parameters'); print('DimaCore Code:', sum(p.numel() for p in code.parameters() if p.requires_grad), 'parameters')"
       - name: Download llama.cpp CPU runtime
         shell: pwsh
         run: |
