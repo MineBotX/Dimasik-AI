@@ -40,8 +40,13 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install -r requirements-build.txt
+          # CPU-only PyTorch keeps the portable app independent of CUDA.
+          pip install torch==2.6.0 --index-url https://download.pytorch.org/whl/cpu
       - name: Run DimaCore regression tests
         run: python -m unittest discover -s tests -v
+      - name: Validate bundled DimaCore checkpoints
+        run: |
+          python -c "from pathlib import Path; from assistant.dimacore_chat import TARGET_CONFIG; from assistant.dimacore_transformer import load_checkpoint; root=Path('.'); general,_=load_checkpoint(root/'brain/dimacore_150k.pt',map_location='cpu'); code,_=load_checkpoint(root/'brain/dimacore_code.pt',map_location='cpu'); assert general.config == TARGET_CONFIG, 'dimacore_150k.pt has incompatible architecture'; assert code.config.context == 128 and code.config.vocab_size == 259, 'dimacore_code.pt has incompatible tokenizer/context'; print('DimaCore 150K:', sum(p.numel() for p in general.parameters() if p.requires_grad), 'parameters'); print('DimaCore Code:', sum(p.numel() for p in code.parameters() if p.requires_grad), 'parameters')"
       - name: Download llama.cpp CPU runtime
         shell: pwsh
         run: |
@@ -84,7 +89,7 @@ jobs:
         run: python train_brain.py
       - name: Build GUI executable
         run: |
-          pyinstaller --noconfirm --clean --onedir --windowed --name Dimasik --collect-all pyttsx3 --collect-all keyring --hidden-import keyring.backends.Windows --collect-all comtypes --collect-all win32com assistant/main.py
+          pyinstaller --noconfirm --clean --onedir --windowed --name Dimasik --collect-all torch --collect-all pyttsx3 --collect-all keyring --hidden-import keyring.backends.Windows --collect-all comtypes --collect-all win32com assistant/main.py
       - name: Prepare portable application folder
         shell: pwsh
         run: |
