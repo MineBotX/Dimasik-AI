@@ -2,9 +2,11 @@
 from __future__ import annotations
 from pathlib import Path
 try:
-    from .dimacore_transformer import ByteTokenizer, load_checkpoint, torch
+    from .dimacore_transformer import ByteTokenizer, TransformerConfig, load_checkpoint, torch
 except ImportError:  # Direct execution / PyInstaller script-directory mode
-    from dimacore_transformer import ByteTokenizer, load_checkpoint, torch
+    from dimacore_transformer import ByteTokenizer, TransformerConfig, load_checkpoint, torch
+
+CODE_TARGET_CONFIG = TransformerConfig(width=32, layers=7, heads=4, context=128)
 
 class DimaCoreRuntime:
     """Runs only a trained checkpoint; random weights are never treated as useful."""
@@ -24,8 +26,13 @@ class DimaCoreRuntime:
                 raise RuntimeError("Для DimaCore Code требуется PyTorch.")
             raise RuntimeError("Обученная модель DimaCore не найдена. Подготовь корпус кода и обучи Transformer.")
         if self._model is None:
-            self._model, _ = load_checkpoint(self.checkpoint, map_location="cpu")
-            self._model.eval()
+            model, _payload = load_checkpoint(self.checkpoint, map_location="cpu")
+            if model.config != CODE_TARGET_CONFIG:
+                raise RuntimeError(
+                    "Checkpoint DimaCore Code имеет неверную архитектуру. "
+                    "Переобучи его командой train_dimacore_code.py --target-100k."
+                )
+            self._model = model.eval()
         return self._model
 
     def generate_code(self, prompt: str, conversation=None, max_tokens: int = 1024) -> str:
